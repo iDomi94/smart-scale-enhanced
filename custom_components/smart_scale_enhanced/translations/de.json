@@ -72,11 +72,13 @@
         "title": "Einstellungen",
         "data": {
           "tolerance_kg": "Toleranz",
+          "require_impedance": "Messungen ohne Impedanz ignorieren",
           "impedance_entity": "Impedanz-Sensor (optional)",
           "heart_rate_entity": "Puls-Sensor (optional)"
         },
         "data_description": {
-          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person."
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person.",
+          "require_impedance": "Nur Wägungen behalten, bei denen die Waage auch die Impedanz gemessen hat (z. B. nicht mit Socken). Ohne Impedanz-Sensor wirkungslos."
         }
       }
     },

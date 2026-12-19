@@ -20,6 +20,9 @@ funktioniert aber mit jeder Waage, die ein finales Gewicht als Sensor liefert.
      Viszeralfett
 3. Konfigurieren → *Person hinzufügen*: Name, Größe, Geburtsdatum (`01.06.1990`), Geschlecht,
    aktuelles Gewicht. Dort auch bearbeiten, entfernen, Toleranz (±3 kg) und Sensoren ändern.
+4. Optional unter *Einstellungen*: **Messungen ohne Impedanz ignorieren**. Dann zählen nur
+   Wägungen, bei denen die Waage auch die Impedanz gemessen hat (barfuß); Wägungen mit Socken
+   oder Schuhen werden weder gespeichert noch zugeordnet, es gibt auch kein Ereignis.
 
 ## Wie eine Messung entsteht
 

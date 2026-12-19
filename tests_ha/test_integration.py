@@ -120,6 +120,34 @@ async def test_same_weight_again_and_weighing_without_impedance(hass: HomeAssist
     assert hass.states.get("sensor.ben_impedance").state == "666.7"
 
 
+async def test_ignore_weighings_without_impedance(hass: HomeAssistant) -> None:
+    entry = await setup_entry(hass)
+    events = async_capture_events(hass, f"{DOMAIN}_measurement")
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"}
+    )
+    defaults = {str(k): k.default() for k in result["data_schema"].schema if callable(k.default)}
+    assert defaults["require_impedance"] is False
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"tolerance_kg": 3.0, "require_impedance": True,
+         "impedance_entity": IMPEDANCE, "heart_rate_entity": HEART_RATE},
+    )
+    await hass.async_block_till_done()
+    assert entry.options["require_impedance"] is True
+
+    await weigh(hass, 77.9)  # with socks: no impedance
+    assert events == []
+    assert await items(hass, "todo.ben_measurements") == []
+    assert await items(hass, "todo.bad_unassigned_measurements") == []
+
+    await weigh(hass, 77.95, impedance=666.7)
+    assert len(events) == 1
+    assert [i["summary"] for i in await items(hass, "todo.ben_measurements")] == ["77.95 kg"]
+
+
 async def test_unassigned_and_second_person(hass: HomeAssistant) -> None:
     await setup_entry(hass)
     await weigh(hass, 61.3, impedance=540.0)

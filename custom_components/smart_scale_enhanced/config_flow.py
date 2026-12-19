@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -33,6 +34,7 @@ from .const import (
     CONF_HEART_RATE_ENTITY,
     CONF_IMPEDANCE_ENTITY,
     CONF_PERSONS,
+    CONF_REQUIRE_IMPEDANCE,
     CONF_TOLERANCE,
     CONF_WEIGHT_ENTITY,
     DEFAULT_TOLERANCE_KG,
@@ -260,6 +262,7 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
             return self._save(
                 **{
                     CONF_TOLERANCE: user_input[CONF_TOLERANCE],
+                    CONF_REQUIRE_IMPEDANCE: user_input.get(CONF_REQUIRE_IMPEDANCE, False),
                     CONF_IMPEDANCE_ENTITY: user_input.get(CONF_IMPEDANCE_ENTITY),
                     CONF_HEART_RATE_ENTITY: user_input.get(CONF_HEART_RATE_ENTITY),
                 }
@@ -271,6 +274,10 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
                 CONF_TOLERANCE,
                 default=options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE_KG),
             ): _number(0.5, 20, 0.5, "kg"),
+            vol.Optional(
+                CONF_REQUIRE_IMPEDANCE,
+                default=options.get(CONF_REQUIRE_IMPEDANCE, False),
+            ): BooleanSelector(),
         }
         for key in (CONF_IMPEDANCE_ENTITY, CONF_HEART_RATE_ENTITY):
             if data.get(key):

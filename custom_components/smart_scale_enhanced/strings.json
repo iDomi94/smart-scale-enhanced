@@ -72,11 +72,13 @@
         "title": "Settings",
         "data": {
           "tolerance_kg": "Tolerance",
+          "require_impedance": "Ignore weighings without impedance",
           "impedance_entity": "Impedance sensor (optional)",
           "heart_rate_entity": "Heart rate sensor (optional)"
         },
         "data_description": {
-          "tolerance_kg": "Maximum difference to a person's last weight."
+          "tolerance_kg": "Maximum difference to a person's last weight.",
+          "require_impedance": "Only keep weighings for which the scale also measured impedance (e.g. not with socks). Has no effect without an impedance sensor."
         }
       }
     },

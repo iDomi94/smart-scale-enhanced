@@ -29,6 +29,7 @@ from .const import (
     CONF_HEART_RATE_ENTITY,
     CONF_IMPEDANCE_ENTITY,
     CONF_PERSONS,
+    CONF_REQUIRE_IMPEDANCE,
     CONF_TOLERANCE,
     CONF_WEIGHT_ENTITY,
     DEFAULT_TOLERANCE_KG,
@@ -82,6 +83,9 @@ class ScaleCoordinator:
         self.heart_rate_entity: str | None = data.get(CONF_HEART_RATE_ENTITY)
         self.persons = [Person.from_dict(p) for p in entry.options.get(CONF_PERSONS, [])]
         self.tolerance = float(entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE_KG))
+        self.require_impedance = bool(
+            self.impedance_entity and entry.options.get(CONF_REQUIRE_IMPEDANCE, False)
+        )
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
@@ -173,12 +177,16 @@ class ScaleCoordinator:
         if start is None or weight is None:
             return
         since = start - timedelta(seconds=LEAD_SECONDS)
+        impedance = self._fresh(self.impedance_entity, since)
+        if impedance is None and self.require_impedance:
+            _LOGGER.debug("Weighing of %s kg without impedance ignored", weight)
+            return
         heart_rate = self._fresh(self.heart_rate_entity, since)
         measurement = Measurement(
             id=uuid.uuid4().hex,
             timestamp=start,
             weight_kg=weight,
-            impedance_ohm=self._fresh(self.impedance_entity, since),
+            impedance_ohm=impedance,
             heart_rate=int(heart_rate) if heart_rate is not None else None,
         )
         self.add_measurement(measurement)
