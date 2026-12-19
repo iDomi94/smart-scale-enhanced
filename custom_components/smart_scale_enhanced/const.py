@@ -1,0 +1,28 @@
+"""Constants for Smart Scale Enhanced."""
+
+DOMAIN = "smart_scale_enhanced"
+
+CONF_WEIGHT_ENTITY = "weight_entity"
+CONF_IMPEDANCE_ENTITY = "impedance_entity"
+CONF_HEART_RATE_ENTITY = "heart_rate_entity"
+
+CONF_PERSONS = "persons"
+CONF_TOLERANCE = "tolerance_kg"
+DEFAULT_TOLERANCE_KG = 3.0
+
+# A weighing is complete this many seconds after the last weight update.
+QUIET_SECONDS = 3
+# Impedance / heart rate reported this long before the first weight update
+# of a weighing still belong to it (the scale may send them first).
+LEAD_SECONDS = 5
+
+# Measurements kept per person (and unassigned).
+MAX_HISTORY = 1000
+
+UNASSIGNED = "unassigned"
+
+EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
+
+
+def signal_update(entry_id: str) -> str:
+    return f"{DOMAIN}_{entry_id}_update"

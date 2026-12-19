@@ -1,0 +1,14 @@
+{
+  "domain": "smart_scale_enhanced",
+  "name": "Smart Scale Enhanced",
+  "codeowners": [
+    "@iDomi94"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/iDomi94/smart-scale-enhanced",
+  "issue_tracker": "https://github.com/iDomi94/smart-scale-enhanced/issues",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "2026.12.0"
+}

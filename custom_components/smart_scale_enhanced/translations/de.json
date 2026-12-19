@@ -1,0 +1,144 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart Scale Enhanced",
+        "description": "Wähle die Sensoren deiner Waage. Nimm das finale Gewicht, nicht das Live-Gewicht.",
+        "data": {
+          "name": "Name",
+          "weight_entity": "Gewichtssensor (finales Gewicht)",
+          "impedance_entity": "Impedanz-Sensor (optional)",
+          "heart_rate_entity": "Puls-Sensor (optional)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Dieser Gewichtssensor wird schon verwendet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Smart Scale Enhanced",
+        "menu_options": {
+          "add_person": "Person hinzufügen",
+          "select_person": "Person bearbeiten",
+          "remove_person": "Person entfernen",
+          "settings": "Einstellungen"
+        }
+      },
+      "add_person": {
+        "title": "Person hinzufügen",
+        "description": "Messungen werden der Person zugeordnet, deren letztes Gewicht am nächsten liegt. Das aktuelle Gewicht ist der Startwert.",
+        "data": {
+          "name": "Name",
+          "height_cm": "Größe",
+          "birthdate": "Geburtsdatum",
+          "sex": "Geschlecht",
+          "start_weight_kg": "Aktuelles Gewicht"
+        },
+        "data_description": {
+          "birthdate": "z. B. 01.06.1990"
+        }
+      },
+      "select_person": {
+        "title": "Person bearbeiten",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "edit_person": {
+        "title": "{name}",
+        "description": "Eine Änderung des aktuellen Gewichts startet das Lernen von dort neu.",
+        "data": {
+          "name": "Name",
+          "height_cm": "Größe",
+          "birthdate": "Geburtsdatum",
+          "sex": "Geschlecht",
+          "start_weight_kg": "Aktuelles Gewicht"
+        },
+        "data_description": {
+          "birthdate": "z. B. 01.06.1990"
+        }
+      },
+      "remove_person": {
+        "title": "Person entfernen",
+        "description": "Ihre Messungen werden gelöscht.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "settings": {
+        "title": "Einstellungen",
+        "data": {
+          "tolerance_kg": "Toleranz",
+          "impedance_entity": "Impedanz-Sensor (optional)",
+          "heart_rate_entity": "Puls-Sensor (optional)"
+        },
+        "data_description": {
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person."
+        }
+      }
+    },
+    "error": {
+      "name_exists": "Es gibt schon eine Person mit diesem Namen.",
+      "invalid_birthdate": "Datum als TT.MM.JJJJ eingeben, z. B. 01.06.1990."
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "male": "Männlich",
+        "female": "Weiblich"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "weight": {
+        "name": "Gewicht"
+      },
+      "impedance": {
+        "name": "Impedanz"
+      },
+      "heart_rate": {
+        "name": "Puls"
+      },
+      "bmi": {
+        "name": "BMI"
+      },
+      "bmr": {
+        "name": "Grundumsatz"
+      },
+      "visceral_fat": {
+        "name": "Viszeralfett"
+      },
+      "body_fat": {
+        "name": "Körperfett"
+      },
+      "water": {
+        "name": "Körperwasser"
+      },
+      "lean_body_mass": {
+        "name": "Fettfreie Masse"
+      },
+      "muscle_mass": {
+        "name": "Muskelmasse"
+      },
+      "bone_mass": {
+        "name": "Knochenmasse"
+      },
+      "last_measurement": {
+        "name": "Letzte Messung"
+      }
+    },
+    "todo": {
+      "measurements": {
+        "name": "Messungen"
+      },
+      "unassigned": {
+        "name": "Nicht zugeordnete Messungen"
+      }
+    }
+  }
+}

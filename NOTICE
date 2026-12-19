@@ -1,0 +1,6 @@
+Smart Scale Enhanced – Home Assistant custom integration
+
+Body composition formulas (custom_components/smart_scale_enhanced/body_composition.py)
+follow the "Zepp Life" standard mode of dckiller51/bodymiscale
+(https://github.com/dckiller51/bodymiscale, custom_components/bodymiscale/metrics),
+Apache License 2.0.

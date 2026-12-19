@@ -1,0 +1,144 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Smart Scale Enhanced",
+        "description": "Pick the sensors of your scale. Use the final weight, not the live weight.",
+        "data": {
+          "name": "Name",
+          "weight_entity": "Weight sensor (final weight)",
+          "impedance_entity": "Impedance sensor (optional)",
+          "heart_rate_entity": "Heart rate sensor (optional)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This weight sensor is already used."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Smart Scale Enhanced",
+        "menu_options": {
+          "add_person": "Add person",
+          "select_person": "Edit person",
+          "remove_person": "Remove person",
+          "settings": "Settings"
+        }
+      },
+      "add_person": {
+        "title": "Add person",
+        "description": "Weighings are assigned to the person whose last weight is nearest. The current weight is the starting point.",
+        "data": {
+          "name": "Name",
+          "height_cm": "Height",
+          "birthdate": "Date of birth",
+          "sex": "Sex",
+          "start_weight_kg": "Current weight"
+        },
+        "data_description": {
+          "birthdate": "e.g. 01.06.1990"
+        }
+      },
+      "select_person": {
+        "title": "Edit person",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "edit_person": {
+        "title": "{name}",
+        "description": "Changing the current weight restarts learning from there.",
+        "data": {
+          "name": "Name",
+          "height_cm": "Height",
+          "birthdate": "Date of birth",
+          "sex": "Sex",
+          "start_weight_kg": "Current weight"
+        },
+        "data_description": {
+          "birthdate": "e.g. 01.06.1990"
+        }
+      },
+      "remove_person": {
+        "title": "Remove person",
+        "description": "Its measurements are deleted.",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "tolerance_kg": "Tolerance",
+          "impedance_entity": "Impedance sensor (optional)",
+          "heart_rate_entity": "Heart rate sensor (optional)"
+        },
+        "data_description": {
+          "tolerance_kg": "Maximum difference to a person's last weight."
+        }
+      }
+    },
+    "error": {
+      "name_exists": "A person with this name exists already.",
+      "invalid_birthdate": "Enter the date as DD.MM.YYYY, e.g. 01.06.1990."
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "weight": {
+        "name": "Weight"
+      },
+      "impedance": {
+        "name": "Impedance"
+      },
+      "heart_rate": {
+        "name": "Heart rate"
+      },
+      "bmi": {
+        "name": "BMI"
+      },
+      "bmr": {
+        "name": "Basal metabolic rate"
+      },
+      "visceral_fat": {
+        "name": "Visceral fat"
+      },
+      "body_fat": {
+        "name": "Body fat"
+      },
+      "water": {
+        "name": "Body water"
+      },
+      "lean_body_mass": {
+        "name": "Lean body mass"
+      },
+      "muscle_mass": {
+        "name": "Muscle mass"
+      },
+      "bone_mass": {
+        "name": "Bone mass"
+      },
+      "last_measurement": {
+        "name": "Last measurement"
+      }
+    },
+    "todo": {
+      "measurements": {
+        "name": "Measurements"
+      },
+      "unassigned": {
+        "name": "Unassigned measurements"
+      }
+    }
+  }
+}

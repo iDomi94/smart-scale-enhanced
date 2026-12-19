@@ -1,0 +1,58 @@
+"""Smart Scale Enhanced: persons, measurement history and body composition
+for the sensors of a smart scale."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+
+from .const import CONF_PERSONS, DOMAIN
+from .coordinator import ScaleCoordinator
+
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.TODO]
+
+type ScaleConfigEntry = ConfigEntry[ScaleCoordinator]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ScaleConfigEntry) -> bool:
+    coordinator = ScaleCoordinator(hass, entry)
+    await coordinator.async_load()
+    entry.runtime_data = coordinator
+    _remove_stale_person_devices(hass, entry)
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.async_start()
+    entry.async_on_unload(coordinator.async_stop)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ScaleConfigEntry) -> bool:
+    await entry.runtime_data.async_flush()
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:
+    """Persons or settings changed: rebuild the entities."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+def person_device_identifier(entry_id: str, key: str) -> tuple[str, str]:
+    return (DOMAIN, f"{entry_id}_{key}")
+
+
+def _remove_stale_person_devices(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:
+    """Remove the devices of persons that were deleted in the options."""
+    wanted = {
+        person_device_identifier(entry.entry_id, p["id"])
+        for p in entry.options.get(CONF_PERSONS, [])
+    }
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        person_ids = {i for i in device.identifiers if i[0] == DOMAIN}
+        if person_ids and not person_ids & wanted and not any(
+            i[1] == entry.entry_id for i in person_ids
+        ):
+            registry.async_remove_device(device.id)
