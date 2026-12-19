@@ -34,6 +34,11 @@ wenn ihre Sensoren **während der Wägung oder bis 5 s davor** gemeldet haben �
 einer früheren Wägung wird nicht übernommen. Dafür müssen die Sensoren nur bei neuen Messwerten
 schreiben, wie es der eufylife_ble-Fork ab 2026.12.4 tut.
 
+**Wiederholungen:** Die Waage sendet ihre letzte Wägung immer wieder, und die Sensoren werden
+dabei mit denselben Werten neu geschrieben. Eine Wägung, deren Gewicht, Impedanz und Puls gleich
+der zuletzt gespeicherten Messung sind, wird deshalb ignoriert. Zwei echte Wägungen mit exakt
+gleichen Werten zählen dadurch als eine.
+
 **Zuordnung:** an die Person, deren letzte Messung (oder Startgewicht) am nächsten liegt,
 höchstens die Toleranz entfernt. Zwei Personen fast gleich nah (< 0,5 kg Unterschied) oder
 niemand passend → *nicht zugeordnet*. Ein neues Startgewicht im Dialog startet das Lernen dort

@@ -41,6 +41,21 @@ class Measurement:
         )
 
 
+def same_values(a: Measurement, b: Measurement) -> bool:
+    """Weight, impedance and heart rate equal (None equals None only)."""
+    if abs(a.weight_kg - b.weight_kg) >= 0.005:
+        return False
+    if (a.impedance_ohm is None) != (b.impedance_ohm is None):
+        return False
+    if (
+        a.impedance_ohm is not None
+        and b.impedance_ohm is not None
+        and abs(a.impedance_ohm - b.impedance_ohm) >= 0.05
+    ):
+        return False
+    return a.heart_rate == b.heart_rate
+
+
 class Sex(StrEnum):
     MALE = "male"
     FEMALE = "female"

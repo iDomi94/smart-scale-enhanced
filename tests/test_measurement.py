@@ -12,6 +12,7 @@ from smart_scale_enhanced.measurement import (
     format_birthdate,
     parse_birthdate,
     reference_weight,
+    same_values,
 )
 
 T0 = datetime(2026, 12, 18, 7, 0, tzinfo=timezone.utc)
@@ -113,3 +114,17 @@ def test_composition_female_in_plausible_range():
     c = compute(62.0, 168, 30, Sex.FEMALE, 550.0)
     assert 20 < c.body_fat_pct < 40
     assert 45 < c.water_pct < 60
+
+
+def test_same_values():
+    def v(weight=76.4, impedance=623.2, heart_rate=53, minutes=0):
+        return Measurement("x", T0 + timedelta(minutes=minutes), weight, impedance, heart_rate)
+
+    assert same_values(v(), v(minutes=30))
+    assert same_values(v(weight=76.4), v(weight=76.401))
+    assert not same_values(v(weight=76.4), v(weight=76.45))
+    assert not same_values(v(impedance=623.2), v(impedance=623.3))
+    assert not same_values(v(heart_rate=53), v(heart_rate=54))
+    assert same_values(v(impedance=None, heart_rate=None), v(impedance=None, heart_rate=None))
+    assert not same_values(v(impedance=None), v())
+    assert not same_values(v(), v(heart_rate=None))

@@ -46,6 +46,7 @@ from .measurement import (
     Person,
     assign_person,
     reference_weight,
+    same_values,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,6 +110,10 @@ class ScaleCoordinator:
                 self.hass, [self.weight_entity], self._weight_changed
             )
         )
+        # The same weight written again: needed for a real weighing with the
+        # same weight but another impedance or heart rate, where the weight
+        # sensor's state does not change. Plain repeats of the last weighing
+        # (the scale re-advertises it) are dropped in _weighing_complete.
         self._unsubs.append(
             self.hass.bus.async_listen(
                 EVENT_STATE_REPORTED,
@@ -182,6 +187,10 @@ class ScaleCoordinator:
             impedance_ohm=impedance,
             heart_rate=int(heart_rate) if heart_rate is not None else None,
         )
+        latest = self.latest_measurement()
+        if latest is not None and same_values(measurement, latest):
+            _LOGGER.debug("Weighing equals the last measurement, ignored: %s", measurement)
+            return
         self.add_measurement(measurement)
 
     # --- measurements --------------------------------------------------------
@@ -236,6 +245,11 @@ class ScaleCoordinator:
         self._save()
         self.hass.bus.async_fire(EVENT_MEASUREMENT, event)
         async_dispatcher_send(self.hass, signal_update(self.entry_id))
+
+    def latest_measurement(self) -> Measurement | None:
+        """The newest stored measurement of anyone, unassigned included."""
+        stored = [m for items in self.history.values() for m in items]
+        return max(stored, key=lambda m: m.timestamp, default=None)
 
     def delete_measurements(self, key: str, ids: set[str]) -> None:
         self.history[key] = [m for m in self.history.get(key, []) if m.id not in ids]

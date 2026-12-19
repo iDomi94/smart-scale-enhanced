@@ -157,6 +157,23 @@ async def test_ignore_weighings_without_impedance_per_person(hass: HomeAssistant
     assert [e.data["person"] for e in events] == ["Anna", "Ben"]
 
 
+async def test_repeated_reports_of_the_last_weighing_are_ignored(hass: HomeAssistant) -> None:
+    """The scale re-advertises its last weighing; the fork writes all three
+    sensors again with the same values every 30 s."""
+    await setup_entry(hass)
+    events = async_capture_events(hass, f"{DOMAIN}_measurement")
+    await weigh(hass, 76.4, impedance=623.2, heart_rate=53)
+    for _ in range(3):
+        await weigh(hass, 76.4, impedance=623.2, heart_rate=53)
+    assert len(events) == 1
+    assert len(await items(hass, "todo.ben_measurements")) == 1
+
+    # Same weight, other impedance: a real new weighing.
+    await weigh(hass, 76.4, impedance=630.0, heart_rate=53)
+    assert len(events) == 2
+    assert len(await items(hass, "todo.ben_measurements")) == 2
+
+
 async def test_unassigned_and_second_person(hass: HomeAssistant) -> None:
     await setup_entry(hass)
     await weigh(hass, 61.3, impedance=540.0)
