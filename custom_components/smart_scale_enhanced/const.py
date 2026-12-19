@@ -9,7 +9,7 @@ CONF_HEART_RATE_ENTITY = "heart_rate_entity"
 CONF_PERSONS = "persons"
 CONF_TOLERANCE = "tolerance_kg"
 DEFAULT_TOLERANCE_KG = 3.0
-# Drop weighings without a fresh impedance (e.g. measured with socks).
+# Per person: drop their weighings without a fresh impedance (e.g. with socks).
 CONF_REQUIRE_IMPEDANCE = "require_impedance"
 
 # A weighing is complete this many seconds after the last weight update.

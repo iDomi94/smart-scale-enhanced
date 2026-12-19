@@ -59,6 +59,8 @@ class Person:
     # When the start weight was last set; measurements before it are not
     # used to learn the person's current weight.
     start_set_at: datetime | None = None
+    # Ignore this person's weighings without impedance.
+    require_impedance: bool = False
 
     def age(self, on: date) -> int:
         before_birthday = (on.month, on.day) < (self.birthdate.month, self.birthdate.day)
@@ -75,6 +77,7 @@ class Person:
             sex=Sex(data["sex"]),
             start_weight_kg=float(data["start_weight_kg"]),
             start_set_at=datetime.fromisoformat(start_set_at) if start_set_at else None,
+            require_impedance=bool(data.get("require_impedance", False)),
         )
 
 

@@ -35,10 +35,12 @@
           "height_cm": "Größe",
           "birthdate": "Geburtsdatum",
           "sex": "Geschlecht",
-          "start_weight_kg": "Aktuelles Gewicht"
+          "start_weight_kg": "Aktuelles Gewicht",
+          "require_impedance": "Messungen ohne Impedanz ignorieren"
         },
         "data_description": {
-          "birthdate": "z. B. 01.06.1990"
+          "birthdate": "z. B. 01.06.1990",
+          "require_impedance": "Nur Wägungen dieser Person behalten, bei denen die Waage auch die Impedanz gemessen hat (z. B. nicht mit Socken). Bei Kindern aus lassen: Für sie misst die Waage meist keine Impedanz."
         }
       },
       "select_person": {
@@ -55,10 +57,12 @@
           "height_cm": "Größe",
           "birthdate": "Geburtsdatum",
           "sex": "Geschlecht",
-          "start_weight_kg": "Aktuelles Gewicht"
+          "start_weight_kg": "Aktuelles Gewicht",
+          "require_impedance": "Messungen ohne Impedanz ignorieren"
         },
         "data_description": {
-          "birthdate": "z. B. 01.06.1990"
+          "birthdate": "z. B. 01.06.1990",
+          "require_impedance": "Nur Wägungen dieser Person behalten, bei denen die Waage auch die Impedanz gemessen hat (z. B. nicht mit Socken). Bei Kindern aus lassen: Für sie misst die Waage meist keine Impedanz."
         }
       },
       "remove_person": {
@@ -72,13 +76,11 @@
         "title": "Einstellungen",
         "data": {
           "tolerance_kg": "Toleranz",
-          "require_impedance": "Messungen ohne Impedanz ignorieren",
           "impedance_entity": "Impedanz-Sensor (optional)",
           "heart_rate_entity": "Puls-Sensor (optional)"
         },
         "data_description": {
-          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person.",
-          "require_impedance": "Nur Wägungen behalten, bei denen die Waage auch die Impedanz gemessen hat (z. B. nicht mit Socken). Ohne Impedanz-Sensor wirkungslos."
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person."
         }
       }
     },

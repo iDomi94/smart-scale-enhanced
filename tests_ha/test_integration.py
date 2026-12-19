@@ -120,32 +120,41 @@ async def test_same_weight_again_and_weighing_without_impedance(hass: HomeAssist
     assert hass.states.get("sensor.ben_impedance").state == "666.7"
 
 
-async def test_ignore_weighings_without_impedance(hass: HomeAssistant) -> None:
+async def test_ignore_weighings_without_impedance_per_person(hass: HomeAssistant) -> None:
     entry = await setup_entry(hass)
     events = async_capture_events(hass, f"{DOMAIN}_measurement")
 
+    # Ben (adult) gets the option in the person dialog; Anna stays without.
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "settings"}
+        result["flow_id"], {"next_step_id": "select_person"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"person": "ben"}
     )
     defaults = {str(k): k.default() for k in result["data_schema"].schema if callable(k.default)}
     assert defaults["require_impedance"] is False
     await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"tolerance_kg": 3.0, "require_impedance": True,
-         "impedance_entity": IMPEDANCE, "heart_rate_entity": HEART_RATE},
+        {"name": "Ben", "height_cm": 180, "birthdate": "01.06.1990", "sex": "male",
+         "start_weight_kg": 78.0, "require_impedance": True},
     )
     await hass.async_block_till_done()
-    assert entry.options["require_impedance"] is True
+    persons = {p["id"]: p for p in entry.options["persons"]}
+    assert persons["ben"]["require_impedance"] is True
+    assert "require_impedance" not in persons["anna"]
 
-    await weigh(hass, 77.9)  # with socks: no impedance
+    await weigh(hass, 77.9)  # Ben with socks: ignored
     assert events == []
     assert await items(hass, "todo.ben_measurements") == []
     assert await items(hass, "todo.bad_unassigned_measurements") == []
 
-    await weigh(hass, 77.95, impedance=666.7)
-    assert len(events) == 1
+    await weigh(hass, 61.8)  # Anna (no impedance measured): kept
+    assert [i["summary"] for i in await items(hass, "todo.anna_measurements")] == ["61.80 kg"]
+
+    await weigh(hass, 77.95, impedance=666.7)  # Ben barefoot: kept
     assert [i["summary"] for i in await items(hass, "todo.ben_measurements")] == ["77.95 kg"]
+    assert [e.data["person"] for e in events] == ["Anna", "Ben"]
 
 
 async def test_unassigned_and_second_person(hass: HomeAssistant) -> None:

@@ -35,10 +35,12 @@
           "height_cm": "Height",
           "birthdate": "Date of birth",
           "sex": "Sex",
-          "start_weight_kg": "Current weight"
+          "start_weight_kg": "Current weight",
+          "require_impedance": "Ignore weighings without impedance"
         },
         "data_description": {
-          "birthdate": "e.g. 01.06.1990"
+          "birthdate": "e.g. 01.06.1990",
+          "require_impedance": "Only keep this person's weighings for which the scale also measured impedance (e.g. not with socks). Leave off for children: the scale usually measures no impedance for them."
         }
       },
       "select_person": {
@@ -55,10 +57,12 @@
           "height_cm": "Height",
           "birthdate": "Date of birth",
           "sex": "Sex",
-          "start_weight_kg": "Current weight"
+          "start_weight_kg": "Current weight",
+          "require_impedance": "Ignore weighings without impedance"
         },
         "data_description": {
-          "birthdate": "e.g. 01.06.1990"
+          "birthdate": "e.g. 01.06.1990",
+          "require_impedance": "Only keep this person's weighings for which the scale also measured impedance (e.g. not with socks). Leave off for children: the scale usually measures no impedance for them."
         }
       },
       "remove_person": {
@@ -72,13 +76,11 @@
         "title": "Settings",
         "data": {
           "tolerance_kg": "Tolerance",
-          "require_impedance": "Ignore weighings without impedance",
           "impedance_entity": "Impedance sensor (optional)",
           "heart_rate_entity": "Heart rate sensor (optional)"
         },
         "data_description": {
-          "tolerance_kg": "Maximum difference to a person's last weight.",
-          "require_impedance": "Only keep weighings for which the scale also measured impedance (e.g. not with socks). Has no effect without an impedance sensor."
+          "tolerance_kg": "Maximum difference to a person's last weight."
         }
       }
     },

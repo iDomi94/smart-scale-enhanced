@@ -124,6 +124,9 @@ def _person_schema(defaults: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_START_WEIGHT, **default(CONF_START_WEIGHT)): _number(
                 2, 250, 0.1, "kg"
             ),
+            vol.Optional(
+                CONF_REQUIRE_IMPEDANCE, default=defaults.get(CONF_REQUIRE_IMPEDANCE, False)
+            ): BooleanSelector(),
         }
     )
 
@@ -166,6 +169,8 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
         if persons is not None:
             options[CONF_PERSONS] = persons
         options.update(changes)
+        # Was a global setting in 2026.12.1; it is per person now.
+        options.pop(CONF_REQUIRE_IMPEDANCE, None)
         return self.async_create_entry(data=options)
 
     async def async_step_init(
@@ -262,7 +267,6 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
             return self._save(
                 **{
                     CONF_TOLERANCE: user_input[CONF_TOLERANCE],
-                    CONF_REQUIRE_IMPEDANCE: user_input.get(CONF_REQUIRE_IMPEDANCE, False),
                     CONF_IMPEDANCE_ENTITY: user_input.get(CONF_IMPEDANCE_ENTITY),
                     CONF_HEART_RATE_ENTITY: user_input.get(CONF_HEART_RATE_ENTITY),
                 }
@@ -274,10 +278,6 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
                 CONF_TOLERANCE,
                 default=options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE_KG),
             ): _number(0.5, 20, 0.5, "kg"),
-            vol.Optional(
-                CONF_REQUIRE_IMPEDANCE,
-                default=options.get(CONF_REQUIRE_IMPEDANCE, False),
-            ): BooleanSelector(),
         }
         for key in (CONF_IMPEDANCE_ENTITY, CONF_HEART_RATE_ENTITY):
             if data.get(key):
