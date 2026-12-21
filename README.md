@@ -31,11 +31,12 @@ funktioniert aber mit jeder Waage, die ein finales Gewicht als Sensor liefert.
 Jede Aktualisierung des Gewichtssensors (auch mit gleichem Wert, `state_reported`) startet bzw.
 verlängert eine Wägung; 3 s nach der letzten ist sie fertig. Impedanz und Puls gehören dazu,
 wenn ihre Sensoren **während der Wägung oder bis 5 s davor** gemeldet haben – ein alter Wert
-einer früheren Wägung wird nicht übernommen. Dafür müssen die Sensoren nur bei neuen Messwerten
-schreiben, wie es der eufylife_ble-Fork ab 2026.12.4 tut.
+einer früheren Wägung wird nicht übernommen. Dafür dürfen die Sensoren nur schreiben, wenn
+die Waage einen Wert sendet, nicht bei jedem Paket. So macht es der eufylife_ble-Fork ab 2026.12.4.
 
-**Wiederholungen:** Die Waage sendet ihre letzte Wägung immer wieder, und die Sensoren werden
-dabei mit denselben Werten neu geschrieben. Eine Wägung, deren Gewicht, Impedanz und Puls gleich
+**Wiederholungen:** Die Waage sendet ihre letzte Wägung etwa alle 30 s erneut. Der Fork
+schreibt die Sensoren dabei jedes Mal mit denselben Werten neu, denn er kann eine Wiederholung
+nicht von einer neuen Wägung mit gleichen Werten unterscheiden. Eine Wägung, deren Gewicht, Impedanz und Puls gleich
 der zuletzt gespeicherten Messung sind, wird deshalb ignoriert. Zwei echte Wägungen mit exakt
 gleichen Werten zählen dadurch als eine.
 
