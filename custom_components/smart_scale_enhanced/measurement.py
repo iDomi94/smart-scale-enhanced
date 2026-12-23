@@ -9,6 +9,8 @@ from typing import Any
 
 # Two persons this close to each other's distance: ask instead of guessing.
 AMBIGUOUS_MARGIN_KG = 0.5
+# The same for two babies (twins).
+BABY_AMBIGUOUS_MARGIN_KG = 0.2
 
 
 @dataclass
@@ -96,7 +98,37 @@ class Person:
         )
 
 
-def reference_weight(person: Person, history: list[Measurement]) -> float:
+@dataclass
+class Baby:
+    """Someone weighed as a difference, as stored in the config entry options."""
+
+    id: str
+    name: str
+    start_weight_kg: float
+    min_weight_kg: float
+    max_weight_kg: float
+    # Maximum difference to the baby's last weight.
+    tolerance_kg: float
+    # Ids of the persons who carry the baby; empty: anyone.
+    carriers: list[str] = field(default_factory=list)
+    start_set_at: datetime | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Baby:
+        start_set_at = data.get("start_set_at")
+        return cls(
+            id=data["id"],
+            name=data["name"],
+            start_weight_kg=float(data["start_weight_kg"]),
+            min_weight_kg=float(data["min_weight_kg"]),
+            max_weight_kg=float(data["max_weight_kg"]),
+            tolerance_kg=float(data["tolerance_kg"]),
+            carriers=list(data.get("carriers", [])),
+            start_set_at=datetime.fromisoformat(start_set_at) if start_set_at else None,
+        )
+
+
+def reference_weight(person: Person | Baby, history: list[Measurement]) -> float:
     """The weight a new measurement is compared with: the newest measurement
     since the start weight was set, else the start weight."""
     usable = [
@@ -135,6 +167,7 @@ class Assignment(StrEnum):
     NO_PERSONS = "no_persons"
     NO_MATCH = "no_match"
     AMBIGUOUS = "ambiguous"
+    DELTA = "delta"  # a baby, from two weighings
 
 
 @dataclass
@@ -172,3 +205,50 @@ def assign_person(
             Assignment.AMBIGUOUS, candidates=[p.name for _, p in within]
         )
     return AssignmentResult(Assignment.MATCHED, within[0][1])
+
+
+@dataclass
+class DeltaMatch:
+    """Two weighings whose difference is a baby."""
+
+    weight_kg: float
+    carrier: Person
+    # None: several babies fit about equally well (candidates).
+    baby: Baby | None
+    candidates: list[str] = field(default_factory=list)
+
+
+def match_delta(
+    alone_kg: float,
+    together_kg: float,
+    persons: list[Person],
+    babies: list[Baby],
+    reference_weights: dict[str, float],
+    tolerance_kg: float,
+) -> DeltaMatch | None:
+    """The baby that together_kg - alone_kg weighs, if the lighter weighing
+    fits a person who carries it and the difference fits the baby."""
+    delta = round(together_kg - alone_kg, 2)
+    fits: list[tuple[float, Baby, Person]] = []
+    for baby in babies:
+        distance = round(abs(reference_weights[baby.id] - delta), 3)
+        if (
+            not baby.min_weight_kg <= delta <= baby.max_weight_kg
+            or distance > baby.tolerance_kg
+        ):
+            continue
+        carriers = [
+            (abs(reference_weights[p.id] - alone_kg), p)
+            for p in persons
+            if (not baby.carriers or p.id in baby.carriers)
+            and round(abs(reference_weights[p.id] - alone_kg), 3) <= tolerance_kg
+        ]
+        if carriers:
+            fits.append((distance, baby, min(carriers, key=lambda item: item[0])[1]))
+    if not fits:
+        return None
+    fits.sort(key=lambda item: item[0])
+    distance, baby, carrier = fits[0]
+    if len(fits) > 1 and fits[1][0] - distance < BABY_AMBIGUOUS_MARGIN_KG:
+        return DeltaMatch(delta, carrier, None, [b.name for _, b, _ in fits])
+    return DeltaMatch(delta, carrier, baby)

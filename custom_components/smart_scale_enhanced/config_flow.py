@@ -31,12 +31,16 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BABIES,
+    CONF_BABY_BUTTON,
+    CONF_DELTA_WINDOW,
     CONF_HEART_RATE_ENTITY,
     CONF_IMPEDANCE_ENTITY,
     CONF_PERSONS,
     CONF_REQUIRE_IMPEDANCE,
     CONF_TOLERANCE,
     CONF_WEIGHT_ENTITY,
+    DEFAULT_DELTA_WINDOW_MIN,
     DEFAULT_TOLERANCE_KG,
     DOMAIN,
 )
@@ -48,6 +52,9 @@ CONF_BIRTHDATE = "birthdate"
 CONF_SEX = "sex"
 CONF_START_WEIGHT = "start_weight_kg"
 CONF_START_SET_AT = "start_set_at"
+CONF_MIN_WEIGHT = "min_weight_kg"
+CONF_MAX_WEIGHT = "max_weight_kg"
+CONF_CARRIERS = "carriers"
 
 
 def _sensor(device_class: SensorDeviceClass | None = None) -> EntitySelector:
@@ -147,6 +154,56 @@ def _validate_person(
     return {**user_input, CONF_BIRTHDATE: born.isoformat()}, errors
 
 
+def _baby_schema(defaults: dict[str, Any], persons: list[dict[str, Any]]) -> vol.Schema:
+    def default(key: str, fallback: Any = vol.UNDEFINED) -> dict[str, Any]:
+        return {"default": defaults.get(key, fallback)}
+
+    return vol.Schema(
+        {
+            vol.Required(CONF_NAME, **default(CONF_NAME)): TextSelector(),
+            vol.Required(CONF_START_WEIGHT, **default(CONF_START_WEIGHT)): _number(
+                0.5, 50, 0.01, "kg"
+            ),
+            vol.Required(CONF_MIN_WEIGHT, **default(CONF_MIN_WEIGHT, 2.0)): _number(
+                0.5, 50, 0.1, "kg"
+            ),
+            vol.Required(CONF_MAX_WEIGHT, **default(CONF_MAX_WEIGHT, 15.0)): _number(
+                0.5, 50, 0.1, "kg"
+            ),
+            vol.Required(CONF_TOLERANCE, **default(CONF_TOLERANCE, 1.0)): _number(
+                0.1, 10, 0.1, "kg"
+            ),
+            # Suggested, not default: it must be possible to clear it.
+            vol.Optional(
+                CONF_CARRIERS,
+                description={"suggested_value": defaults.get(CONF_CARRIERS, [])},
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        {"value": p["id"], "label": p[CONF_NAME]} for p in persons
+                    ],
+                    multiple=True,
+                )
+            ),
+        }
+    )
+
+
+def _validate_baby(
+    user_input: dict[str, Any], others: list[dict[str, Any]], own_id: str | None
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Check the form; return the baby data to store and the errors."""
+    errors: dict[str, str] = {}
+    if any(p[CONF_NAME] == user_input[CONF_NAME] and p["id"] != own_id for p in others):
+        errors[CONF_NAME] = "name_exists"
+    low, high = user_input[CONF_MIN_WEIGHT], user_input[CONF_MAX_WEIGHT]
+    if low >= high:
+        errors[CONF_MAX_WEIGHT] = "invalid_range"
+    elif not low <= user_input[CONF_START_WEIGHT] <= high:
+        errors[CONF_START_WEIGHT] = "start_outside_range"
+    return {**user_input, CONF_CARRIERS: user_input.get(CONF_CARRIERS, [])}, errors
+
+
 def _form_defaults(person: dict[str, Any]) -> dict[str, Any]:
     """Stored person -> form defaults (date of birth as 01.06.1990)."""
     return {**person, CONF_BIRTHDATE: format_birthdate(person[CONF_BIRTHDATE])}
@@ -161,6 +218,10 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
     @property
     def _persons(self) -> list[dict[str, Any]]:
         return list(self.config_entry.options.get(CONF_PERSONS, []))
+
+    @property
+    def _babies(self) -> list[dict[str, Any]]:
+        return list(self.config_entry.options.get(CONF_BABIES, []))
 
     def _save(
         self, persons: list[dict[str, Any]] | None = None, **changes: Any
@@ -178,6 +239,8 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         menu = ["add_person"]
         if self._persons:
+            menu.append("add_baby")  # needs someone who carries it
+        if self._persons or self._babies:
             menu += ["select_person", "remove_person"]
         menu.append("settings")
         return self.async_show_menu(step_id="init", menu_options=menu)
@@ -187,7 +250,9 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            person, errors = _validate_person(user_input, self._persons, None)
+            person, errors = _validate_person(
+                user_input, self._persons + self._babies, None
+            )
             if not errors:
                 person = {
                     "id": uuid.uuid4().hex,
@@ -208,7 +273,7 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
                     SelectSelectorConfig(
                         options=[
                             {"value": p["id"], "label": p[CONF_NAME]}
-                            for p in self._persons
+                            for p in self._persons + self._babies
                         ]
                     )
                 )
@@ -220,6 +285,8 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         if user_input is not None:
             self._person_id = user_input[CONF_PERSON]
+            if any(b["id"] == self._person_id for b in self._babies):
+                return await self.async_step_edit_baby()
             return await self.async_step_edit_person()
         return self.async_show_form(
             step_id="select_person", data_schema=self._person_choice()
@@ -232,7 +299,9 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
         index = next(i for i, p in enumerate(persons) if p["id"] == self._person_id)
         errors: dict[str, str] = {}
         if user_input is not None:
-            person, errors = _validate_person(user_input, persons, self._person_id)
+            person, errors = _validate_person(
+                user_input, persons + self._babies, self._person_id
+            )
             if not errors:
                 old = persons[index]
                 updated = {**old, **person}
@@ -248,12 +317,65 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
             description_placeholders={"name": persons[index][CONF_NAME]},
         )
 
+    async def async_step_add_baby(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            baby, errors = _validate_baby(
+                user_input, self._persons + self._babies, None
+            )
+            if not errors:
+                baby = {
+                    "id": uuid.uuid4().hex,
+                    **baby,
+                    CONF_START_SET_AT: dt_util.utcnow().isoformat(),
+                }
+                return self._save(**{CONF_BABIES: self._babies + [baby]})
+        return self.async_show_form(
+            step_id="add_baby",
+            data_schema=_baby_schema(user_input or {}, self._persons),
+            errors=errors,
+        )
+
+    async def async_step_edit_baby(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        babies = self._babies
+        index = next(i for i, b in enumerate(babies) if b["id"] == self._person_id)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            baby, errors = _validate_baby(
+                user_input, self._persons + babies, self._person_id
+            )
+            if not errors:
+                old = babies[index]
+                updated = {**old, **baby}
+                if float(baby[CONF_START_WEIGHT]) != float(old[CONF_START_WEIGHT]):
+                    updated[CONF_START_SET_AT] = dt_util.utcnow().isoformat()
+                babies[index] = updated
+                return self._save(**{CONF_BABIES: babies})
+        return self.async_show_form(
+            step_id="edit_baby",
+            data_schema=_baby_schema(user_input or babies[index], self._persons),
+            errors=errors,
+            description_placeholders={"name": babies[index][CONF_NAME]},
+        )
+
     async def async_step_remove_person(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
+            removed = user_input[CONF_PERSON]
+            changes: dict[str, Any] = {}
+            if self._babies:
+                changes[CONF_BABIES] = [
+                    {**b, CONF_CARRIERS: [c for c in b[CONF_CARRIERS] if c != removed]}
+                    for b in self._babies
+                    if b["id"] != removed
+                ]
             return self._save(
-                [p for p in self._persons if p["id"] != user_input[CONF_PERSON]]
+                [p for p in self._persons if p["id"] != removed], **changes
             )
         return self.async_show_form(
             step_id="remove_person", data_schema=self._person_choice()
@@ -269,6 +391,8 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
                     CONF_TOLERANCE: user_input[CONF_TOLERANCE],
                     CONF_IMPEDANCE_ENTITY: user_input.get(CONF_IMPEDANCE_ENTITY),
                     CONF_HEART_RATE_ENTITY: user_input.get(CONF_HEART_RATE_ENTITY),
+                    CONF_DELTA_WINDOW: user_input[CONF_DELTA_WINDOW],
+                    CONF_BABY_BUTTON: user_input[CONF_BABY_BUTTON],
                 }
             )
         options = self.config_entry.options
@@ -284,4 +408,13 @@ class SmartScaleEnhancedOptionsFlow(OptionsFlow):
                 schema[vol.Optional(key, default=data[key])] = _sensor()
             else:
                 schema[vol.Optional(key)] = _sensor()
+        schema[
+            vol.Required(
+                CONF_DELTA_WINDOW,
+                default=options.get(CONF_DELTA_WINDOW, DEFAULT_DELTA_WINDOW_MIN),
+            )
+        ] = _number(0.5, 30, 0.5, "min")
+        schema[
+            vol.Required(CONF_BABY_BUTTON, default=options.get(CONF_BABY_BUTTON, False))
+        ] = BooleanSelector()
         return self.async_show_form(step_id="settings", data_schema=vol.Schema(schema))

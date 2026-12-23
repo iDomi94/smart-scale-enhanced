@@ -22,7 +22,7 @@ from .body_composition import BodyComposition
 from .const import UNASSIGNED, signal_update
 from .coordinator import ScaleCoordinator
 from .entity import person_device, scale_device
-from .measurement import Measurement, Person
+from .measurement import Baby, Measurement, Person
 
 LABELS = {
     "de": {"fat": "Fett", "muscle": "Muskeln", "water": "Wasser", "bmi": "BMI"},
@@ -69,7 +69,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     entities: list[MeasurementList] = [
         MeasurementList(entry.entry_id, entry.title, coordinator, person)
-        for person in coordinator.persons
+        for person in (*coordinator.persons, *coordinator.babies)
     ]
     entities.append(MeasurementList(entry.entry_id, entry.title, coordinator, None))
     async_add_entities(entities)
@@ -87,7 +87,7 @@ class MeasurementList(TodoListEntity):
         entry_id: str,
         title: str,
         coordinator: ScaleCoordinator,
-        person: Person | None,
+        person: Person | Baby | None,
     ) -> None:
         self._entry_id = entry_id
         self._coordinator = coordinator
@@ -108,7 +108,7 @@ class MeasurementList(TodoListEntity):
         for measurement in self._coordinator.measurements(self._key):
             composition = (
                 self._coordinator.composition(self._person, measurement)
-                if self._person
+                if isinstance(self._person, Person)
                 else None
             )
             items.append(

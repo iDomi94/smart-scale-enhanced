@@ -22,6 +22,7 @@
         "title": "Smart Scale Enhanced",
         "menu_options": {
           "add_person": "Add person",
+          "add_baby": "Add baby (weighed on the arm)",
           "select_person": "Edit person",
           "remove_person": "Remove person",
           "settings": "Settings"
@@ -65,6 +66,42 @@
           "require_impedance": "Only keep this person's weighings for which the scale also measured impedance (e.g. not with socks). Leave off for children: the scale usually measures no impedance for them."
         }
       },
+      "add_baby": {
+        "title": "Add baby",
+        "description": "Someone weighs themselves once alone and once with the baby, in any order. The difference is stored for the baby; nothing is stored for the person carrying it.",
+        "data": {
+          "name": "Name",
+          "start_weight_kg": "Current weight",
+          "min_weight_kg": "Minimum weight",
+          "max_weight_kg": "Maximum weight",
+          "tolerance_kg": "Tolerance",
+          "carriers": "Carried by"
+        },
+        "data_description": {
+          "min_weight_kg": "Smaller differences are never the baby.",
+          "max_weight_kg": "Larger differences are never the baby.",
+          "tolerance_kg": "Maximum difference to the baby's last weight.",
+          "carriers": "Who weighs the baby. Leave empty for everyone."
+        }
+      },
+      "edit_baby": {
+        "title": "{name}",
+        "description": "Changing the current weight restarts learning from there.",
+        "data": {
+          "name": "Name",
+          "start_weight_kg": "Current weight",
+          "min_weight_kg": "Minimum weight",
+          "max_weight_kg": "Maximum weight",
+          "tolerance_kg": "Tolerance",
+          "carriers": "Carried by"
+        },
+        "data_description": {
+          "min_weight_kg": "Smaller differences are never the baby.",
+          "max_weight_kg": "Larger differences are never the baby.",
+          "tolerance_kg": "Maximum difference to the baby's last weight.",
+          "carriers": "Who weighs the baby. Leave empty for everyone."
+        }
+      },
       "remove_person": {
         "title": "Remove person",
         "description": "Its measurements are deleted.",
@@ -77,16 +114,22 @@
         "data": {
           "tolerance_kg": "Tolerance",
           "impedance_entity": "Impedance sensor (optional)",
-          "heart_rate_entity": "Heart rate sensor (optional)"
+          "heart_rate_entity": "Heart rate sensor (optional)",
+          "delta_window_min": "Baby: maximum time between the two weighings",
+          "baby_button": "Show \"Weigh baby\" button"
         },
         "data_description": {
-          "tolerance_kg": "Maximum difference to a person's last weight."
+          "tolerance_kg": "Maximum difference to a person's last weight.",
+          "delta_window_min": "Two weighings within this time can be a baby weighing.",
+          "baby_button": "After pressing it, weighings within the time above are only used for the baby and never stored for a person. Babies are recognized without the button too."
         }
       }
     },
     "error": {
       "name_exists": "A person with this name exists already.",
-      "invalid_birthdate": "Enter the date as DD.MM.YYYY, e.g. 01.06.1990."
+      "invalid_birthdate": "Enter the date as DD.MM.YYYY, e.g. 01.06.1990.",
+      "invalid_range": "The maximum must be above the minimum.",
+      "start_outside_range": "The current weight must be within the weight range."
     }
   },
   "selector": {
@@ -98,6 +141,11 @@
     }
   },
   "entity": {
+    "button": {
+      "weigh_baby": {
+        "name": "Weigh baby"
+      }
+    },
     "sensor": {
       "weight": {
         "name": "Weight"

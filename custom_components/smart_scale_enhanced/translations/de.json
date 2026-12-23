@@ -22,6 +22,7 @@
         "title": "Smart Scale Enhanced",
         "menu_options": {
           "add_person": "Person hinzufügen",
+          "add_baby": "Baby hinzufügen (Delta-Wägung)",
           "select_person": "Person bearbeiten",
           "remove_person": "Person entfernen",
           "settings": "Einstellungen"
@@ -65,6 +66,42 @@
           "require_impedance": "Nur Wägungen dieser Person behalten, bei denen die Waage auch die Impedanz gemessen hat (z. B. nicht mit Socken). Bei Kindern aus lassen: Für sie misst die Waage meist keine Impedanz."
         }
       },
+      "add_baby": {
+        "title": "Baby hinzufügen",
+        "description": "Jemand wiegt sich einmal allein und einmal mit Baby, die Reihenfolge ist egal. Die Differenz wird beim Baby gespeichert, bei der tragenden Person nichts.",
+        "data": {
+          "name": "Name",
+          "start_weight_kg": "Aktuelles Gewicht",
+          "min_weight_kg": "Mindestgewicht",
+          "max_weight_kg": "Höchstgewicht",
+          "tolerance_kg": "Toleranz",
+          "carriers": "Getragen von"
+        },
+        "data_description": {
+          "min_weight_kg": "Kleinere Differenzen sind nie das Baby.",
+          "max_weight_kg": "Größere Differenzen sind nie das Baby.",
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht des Babys.",
+          "carriers": "Wer das Baby wiegt. Leer lassen für alle."
+        }
+      },
+      "edit_baby": {
+        "title": "{name}",
+        "description": "Eine Änderung des aktuellen Gewichts startet das Lernen von dort neu.",
+        "data": {
+          "name": "Name",
+          "start_weight_kg": "Aktuelles Gewicht",
+          "min_weight_kg": "Mindestgewicht",
+          "max_weight_kg": "Höchstgewicht",
+          "tolerance_kg": "Toleranz",
+          "carriers": "Getragen von"
+        },
+        "data_description": {
+          "min_weight_kg": "Kleinere Differenzen sind nie das Baby.",
+          "max_weight_kg": "Größere Differenzen sind nie das Baby.",
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht des Babys.",
+          "carriers": "Wer das Baby wiegt. Leer lassen für alle."
+        }
+      },
       "remove_person": {
         "title": "Person entfernen",
         "description": "Ihre Messungen werden gelöscht.",
@@ -77,16 +114,22 @@
         "data": {
           "tolerance_kg": "Toleranz",
           "impedance_entity": "Impedanz-Sensor (optional)",
-          "heart_rate_entity": "Puls-Sensor (optional)"
+          "heart_rate_entity": "Puls-Sensor (optional)",
+          "delta_window_min": "Baby: maximaler Abstand der beiden Wägungen",
+          "baby_button": "Button „Baby wiegen“ anzeigen"
         },
         "data_description": {
-          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person."
+          "tolerance_kg": "Größte erlaubte Abweichung vom letzten Gewicht einer Person.",
+          "delta_window_min": "Zwei Wägungen innerhalb dieser Zeit können eine Baby-Wägung sein.",
+          "baby_button": "Nach dem Drücken zählen Wägungen innerhalb der Zeit oben nur für das Baby und werden nie bei einer Person gespeichert. Babys werden auch ohne den Button erkannt."
         }
       }
     },
     "error": {
       "name_exists": "Es gibt schon eine Person mit diesem Namen.",
-      "invalid_birthdate": "Datum als TT.MM.JJJJ eingeben, z. B. 01.06.1990."
+      "invalid_birthdate": "Datum als TT.MM.JJJJ eingeben, z. B. 01.06.1990.",
+      "invalid_range": "Das Höchstgewicht muss über dem Mindestgewicht liegen.",
+      "start_outside_range": "Das aktuelle Gewicht muss im Gewichtsbereich liegen."
     }
   },
   "selector": {
@@ -98,6 +141,11 @@
     }
   },
   "entity": {
+    "button": {
+      "weigh_baby": {
+        "name": "Baby wiegen"
+      }
+    },
     "sensor": {
       "weight": {
         "name": "Gewicht"

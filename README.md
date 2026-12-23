@@ -37,13 +37,36 @@ die Waage einen Wert sendet, nicht bei jedem Paket. So macht es der eufylife_ble
 **Wiederholungen:** Die Waage sendet ihre letzte Wägung etwa alle 30 s erneut. Der Fork
 schreibt die Sensoren dabei jedes Mal mit denselben Werten neu, denn er kann eine Wiederholung
 nicht von einer neuen Wägung mit gleichen Werten unterscheiden. Eine Wägung, deren Gewicht, Impedanz und Puls gleich
-der zuletzt gespeicherten Messung sind, wird deshalb ignoriert. Zwei echte Wägungen mit exakt
+der letzten Wägung sind (auch wenn diese nicht gespeichert wurde), wird deshalb ignoriert. Zwei echte Wägungen mit exakt
 gleichen Werten zählen dadurch als eine.
 
 **Zuordnung:** an die Person, deren letzte Messung (oder Startgewicht) am nächsten liegt,
 höchstens die Toleranz entfernt. Zwei Personen fast gleich nah (< 0,5 kg Unterschied) oder
 niemand passend → *nicht zugeordnet*. Ein neues Startgewicht im Dialog startet das Lernen dort
 neu.
+
+## Baby wiegen (Delta-Wägung)
+
+Konfigurieren → *Baby hinzufügen* (sobald es eine Person gibt): Name, aktuelles Gewicht,
+Gewichtsbereich (2–15 kg), Toleranz zum letzten Gewicht (±1 kg) und optional, wer das Baby trägt.
+
+Dann wiegt sich jemand **einmal allein und einmal mit Baby**, Reihenfolge egal, höchstens
+3 Minuten auseinander (in den Einstellungen änderbar). Passt die leichtere Wägung zu einer
+tragenden Person und die Differenz zu Gewichtsbereich und Toleranz des Babys, bekommt das Baby
+die Differenz als Messung.
+
+- **Für die tragende Person wird nichts gespeichert** (sie ist dabei meist angezogen). Ist die
+  erste Wägung schon gespeichert, wird sie beim Erkennen des Paars gelöscht; im Verlauf von HA
+  bleibt sie sichtbar und ihr Ereignis ist schon gesendet. Das gilt auch für eine normale
+  Wägung kurz davor: mit dem Baby dann länger als den maximalen Abstand warten.
+- **Button „Baby wiegen“** (in den Einstellungen einschaltbar): Nach dem Drücken wird bis zur
+  Baby-Messung, höchstens für den maximalen Abstand, gar nichts für Personen gespeichert.
+  Wägungen ohne passendes Paar werden dann verworfen. Erkannt werden Babys auch ohne Button.
+- **Zwillinge:** eine Wägung allein reicht für beide. Passen beide fast gleich gut
+  (< 0,2 kg Unterschied), landet die Differenz unter *nicht zugeordnet*.
+- Ein Baby hat nur Gewicht, letzte Messung und Messungsliste; die Formeln gelten für Erwachsene.
+- Die Messfehler beider Wägungen addieren sich: gut für den Verlauf, nicht für Stillproben oder
+  medizinische Entscheidungen.
 
 ## Entitäten
 
@@ -66,7 +89,7 @@ Wird eine Person entfernt, werden ihre Messungen gelöscht.
 ```yaml
 weight_entity: sensor.smart_scale_c20_weight
 measurement_id: 3f2a…
-assignment: matched        # matched | no_match | ambiguous | no_persons
+assignment: matched        # matched | no_match | ambiguous | no_persons | delta (Baby)
 person: Ben                # None, wenn nicht zugeordnet
 person_id: …
 candidates: []             # bei ambiguous: die infrage kommenden Namen
@@ -76,6 +99,7 @@ heart_rate: null
 timestamp: "2026-12-18T07:00:00+00:00"
 # nur bei matched: bmi, bmr, visceral_fat, lean_body_mass_kg, body_fat_pct,
 # water_pct, bone_mass_kg, muscle_mass_kg
+# nur bei Baby-Wägungen: carrier, carrier_id, weight_alone, weight_together
 ```
 
 ## Formeln

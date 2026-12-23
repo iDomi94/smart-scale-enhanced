@@ -12,6 +12,13 @@ DEFAULT_TOLERANCE_KG = 3.0
 # Per person: drop their weighings without a fresh impedance (e.g. with socks).
 CONF_REQUIRE_IMPEDANCE = "require_impedance"
 
+# Babies: weighed as the difference between a person with and without them.
+CONF_BABIES = "babies"
+CONF_DELTA_WINDOW = "delta_window_min"
+DEFAULT_DELTA_WINDOW_MIN = 3.0
+# Offer a button that announces a baby weighing.
+CONF_BABY_BUTTON = "baby_button"
+
 # A weighing is complete this many seconds after the last weight update.
 QUIET_SECONDS = 3
 # Impedance / heart rate reported this long before the first weight update

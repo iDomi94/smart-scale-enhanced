@@ -8,10 +8,10 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
-from .const import CONF_PERSONS, DOMAIN
+from .const import CONF_BABIES, CONF_PERSONS, DOMAIN
 from .coordinator import ScaleCoordinator
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.TODO]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
 
 type ScaleConfigEntry = ConfigEntry[ScaleCoordinator]
 
@@ -47,7 +47,8 @@ def _remove_stale_person_devices(hass: HomeAssistant, entry: ScaleConfigEntry) -
     """Remove the devices of persons that were deleted in the options."""
     wanted = {
         person_device_identifier(entry.entry_id, p["id"])
-        for p in entry.options.get(CONF_PERSONS, [])
+        for key in (CONF_PERSONS, CONF_BABIES)
+        for p in entry.options.get(key, [])
     }
     registry = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
