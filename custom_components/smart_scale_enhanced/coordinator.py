@@ -26,11 +26,14 @@ from homeassistant.util import dt as dt_util
 
 from .body_composition import BodyComposition, compute
 from .const import (
+    CONF_BABIES,
+    CONF_DELTA_WINDOW,
     CONF_HEART_RATE_ENTITY,
     CONF_IMPEDANCE_ENTITY,
     CONF_PERSONS,
     CONF_TOLERANCE,
     CONF_WEIGHT_ENTITY,
+    DEFAULT_DELTA_WINDOW_MIN,
     DEFAULT_TOLERANCE_KG,
     DOMAIN,
     EVENT_MEASUREMENT,
@@ -42,9 +45,12 @@ from .const import (
 )
 from .measurement import (
     Assignment,
+    Baby,
+    DeltaMatch,
     Measurement,
     Person,
     assign_person,
+    match_delta,
     reference_weight,
     same_values,
 )
@@ -59,7 +65,17 @@ class PersonResult:
     """A measurement of a person with the values computed from it."""
 
     measurement: Measurement
-    composition: BodyComposition
+    # None for babies: the formulas are for adults.
+    composition: BodyComposition | None
+
+
+@dataclass
+class RecentWeighing:
+    """A weighing as measured, kept for a short time to find baby weighings."""
+
+    measurement: Measurement
+    used_alone: bool = False  # a person without the baby (several babies: again)
+    used_together: bool = False  # a person with the baby
 
 
 def _number(state: State | None) -> float | None:
@@ -83,11 +99,20 @@ class ScaleCoordinator:
         self.heart_rate_entity: str | None = data.get(CONF_HEART_RATE_ENTITY)
         self.persons = [Person.from_dict(p) for p in entry.options.get(CONF_PERSONS, [])]
         self.tolerance = float(entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE_KG))
+        self.babies = [Baby.from_dict(b) for b in entry.options.get(CONF_BABIES, [])]
+        self.delta_window = timedelta(
+            minutes=float(entry.options.get(CONF_DELTA_WINDOW, DEFAULT_DELTA_WINDOW_MIN))
+        )
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
-        # person id or UNASSIGNED -> measurements, oldest first
+        # person id, baby id or UNASSIGNED -> measurements, oldest first
         self.history: dict[str, list[Measurement]] = {}
+        # The last weighing as measured, stored or not: the scale repeats it.
+        self._last_weighing: Measurement | None = None
+        self._recent: list[RecentWeighing] = []
+        # Baby button: weighings started until then are not stored for persons.
+        self._baby_until: datetime | None = None
         self._weighing_start: datetime | None = None
         self._cancel_timer: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -96,12 +121,14 @@ class ScaleCoordinator:
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
-        keys = {p.id for p in self.persons} | {UNASSIGNED}
+        keys = {p.id for p in (*self.persons, *self.babies)} | {UNASSIGNED}
         self.history = {
             key: [Measurement.from_dict(m) for m in items]
             for key, items in data.get("history", {}).items()
             if key in keys  # drop the history of removed persons
         }
+        if last := data.get("last_weighing"):
+            self._last_weighing = Measurement.from_dict(last)
 
     @callback
     def async_start(self) -> None:
@@ -187,11 +214,98 @@ class ScaleCoordinator:
             impedance_ohm=impedance,
             heart_rate=int(heart_rate) if heart_rate is not None else None,
         )
-        latest = self.latest_measurement()
+        # Not just the last stored one: weighings with a baby are not stored.
+        latest = self._last_weighing or self.latest_measurement()
         if latest is not None and same_values(measurement, latest):
-            _LOGGER.debug("Weighing equals the last measurement, ignored: %s", measurement)
+            _LOGGER.debug("Weighing equals the last one, ignored: %s", measurement)
             return
-        self.add_measurement(measurement)
+        self._last_weighing = measurement
+        self._save()
+        if self._baby_weighing(measurement):
+            self._baby_until = None
+        elif self._baby_until is not None and start <= self._baby_until:
+            _LOGGER.debug("Waiting for a baby weighing, not stored: %s", measurement)
+        else:
+            self.add_measurement(measurement)
+
+    # --- babies --------------------------------------------------------------
+
+    @callback
+    def expect_baby(self) -> None:
+        """The next weighings are for a baby: store nothing for persons."""
+        self._baby_until = dt_util.utcnow() + self.delta_window
+
+    def _baby_weighing(self, measurement: Measurement) -> bool:
+        """Pair the weighing with recent ones whose difference is a baby.
+
+        The order does not matter. Neither weighing of a pair is kept for a
+        person (weighed with clothes on); one already stored is removed.
+        """
+        if not self.babies:
+            return False
+        new = RecentWeighing(measurement)
+        self._recent = [
+            r
+            for r in self._recent
+            if measurement.timestamp - r.measurement.timestamp <= self.delta_window
+        ]
+        found = False
+        for other in reversed(self._recent):
+            alone, together = sorted(
+                (new, other), key=lambda r: r.measurement.weight_kg
+            )
+            if alone.used_together or together.used_together or together.used_alone:
+                continue
+            pair = {alone.measurement.id, together.measurement.id}
+            references = {
+                p.id: reference_weight(
+                    p, [m for m in self.history.get(p.id, []) if m.id not in pair]
+                )
+                for p in (*self.persons, *self.babies)
+            }
+            match = match_delta(
+                alone.measurement.weight_kg,
+                together.measurement.weight_kg,
+                self.persons,
+                self.babies,
+                references,
+                self.tolerance,
+            )
+            if match is None:
+                continue
+            alone.used_alone = together.used_together = found = True
+            for key, items in self.history.items():
+                self.history[key] = [m for m in items if m.id not in pair]
+            self._add_baby_measurement(match, alone.measurement, together.measurement)
+        self._recent.append(new)
+        return found
+
+    def _add_baby_measurement(
+        self, match: DeltaMatch, alone: Measurement, together: Measurement
+    ) -> None:
+        _LOGGER.debug("Baby weighing %s, %s -> %s", alone, together, match)
+        measurement = Measurement(
+            id=uuid.uuid4().hex,
+            timestamp=together.timestamp,
+            weight_kg=match.weight_kg,
+        )
+        baby = match.baby
+        self._store_measurement(
+            baby.id if baby else UNASSIGNED,
+            measurement,
+            {
+                "assignment": (
+                    Assignment.DELTA if baby else Assignment.AMBIGUOUS
+                ).value,
+                "person_id": baby.id if baby else None,
+                "person": baby.name if baby else None,
+                "candidates": match.candidates,
+                "carrier_id": match.carrier.id,
+                "carrier": match.carrier.name,
+                "weight_alone": alone.weight_kg,
+                "weight_together": together.weight_kg,
+            },
+        )
 
     # --- measurements --------------------------------------------------------
 
@@ -216,16 +330,10 @@ class ScaleCoordinator:
             return
 
         event: dict[str, Any] = {
-            "weight_entity": self.weight_entity,
-            "measurement_id": measurement.id,
             "assignment": result.result.value,
             "person_id": None,
             "person": None,
             "candidates": result.candidates,
-            "weight": measurement.weight_kg,
-            "impedance": measurement.impedance_ohm,
-            "heart_rate": measurement.heart_rate,
-            "timestamp": measurement.timestamp.isoformat(),
         }
         if result.result is Assignment.MATCHED and result.person is not None:
             key = result.person.id
@@ -237,7 +345,21 @@ class ScaleCoordinator:
             )
         else:
             key = UNASSIGNED
+        self._store_measurement(key, measurement, event)
 
+    def _store_measurement(
+        self, key: str, measurement: Measurement, event: dict[str, Any]
+    ) -> None:
+        """Keep the measurement and announce it."""
+        event = {
+            "weight_entity": self.weight_entity,
+            "measurement_id": measurement.id,
+            "weight": measurement.weight_kg,
+            "impedance": measurement.impedance_ohm,
+            "heart_rate": measurement.heart_rate,
+            "timestamp": measurement.timestamp.isoformat(),
+            **event,
+        }
         items = self.history.setdefault(key, [])
         items.append(measurement)
         items.sort(key=lambda m: m.timestamp)
@@ -269,19 +391,29 @@ class ScaleCoordinator:
             measurement.impedance_ohm,
         )
 
-    def latest(self, person: Person, needs: str | None = None) -> PersonResult | None:
+    def latest(
+        self, person: Person | Baby, needs: str | None = None
+    ) -> PersonResult | None:
         """The person's newest measurement; with needs ("impedance_ohm",
         "heart_rate") the newest one that has that value."""
         for measurement in self.measurements(person.id):
             if needs is None or getattr(measurement, needs):
-                return PersonResult(measurement, self.composition(person, measurement))
+                return PersonResult(
+                    measurement,
+                    self.composition(person, measurement)
+                    if isinstance(person, Person)
+                    else None,
+                )
         return None
 
     def _data(self) -> dict[str, Any]:
         return {
             "history": {
                 key: [m.as_dict() for m in items] for key, items in self.history.items()
-            }
+            },
+            "last_weighing": (
+                self._last_weighing.as_dict() if self._last_weighing else None
+            ),
         }
 
     def _save(self) -> None:

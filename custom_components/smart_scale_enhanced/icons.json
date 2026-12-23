@@ -1,5 +1,10 @@
 {
   "entity": {
+    "button": {
+      "weigh_baby": {
+        "default": "mdi:baby-carriage"
+      }
+    },
     "sensor": {
       "weight": {
         "default": "mdi:scale-bathroom"

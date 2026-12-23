@@ -21,7 +21,7 @@ from . import ScaleConfigEntry
 from .const import signal_update
 from .coordinator import PersonResult, ScaleCoordinator
 from .entity import person_device
-from .measurement import Person
+from .measurement import Baby, Person
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,14 +33,16 @@ class PersonSensorDescription(SensorEntityDescription):
     needs: str | None = None
 
 
-def _kg(key: str, value_fn, needs: str | None = None) -> PersonSensorDescription:
+def _kg(
+    key: str, value_fn, needs: str | None = None, precision: int = 1
+) -> PersonSensorDescription:
     return PersonSensorDescription(
         key=key,
         translation_key=key,
         native_unit_of_measurement=UnitOfMass.KILOGRAMS,
         device_class=SensorDeviceClass.WEIGHT,
         state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=1,
+        suggested_display_precision=precision,
         value_fn=value_fn,
         needs=needs,
     )
@@ -57,6 +59,13 @@ def _pct(key: str, value_fn) -> PersonSensorDescription:
         needs="impedance_ohm",
     )
 
+
+LAST_MEASUREMENT = PersonSensorDescription(
+    key="last_measurement",
+    translation_key="last_measurement",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    value_fn=lambda r: r.measurement.timestamp,
+)
 
 SENSORS: tuple[PersonSensorDescription, ...] = (
     _kg("weight", lambda r: r.measurement.weight_kg),
@@ -104,12 +113,12 @@ SENSORS: tuple[PersonSensorDescription, ...] = (
     _kg("lean_body_mass", lambda r: r.composition.lean_body_mass_kg, "impedance_ohm"),
     _kg("muscle_mass", lambda r: r.composition.muscle_mass_kg, "impedance_ohm"),
     _kg("bone_mass", lambda r: r.composition.bone_mass_kg, "impedance_ohm"),
-    PersonSensorDescription(
-        key="last_measurement",
-        translation_key="last_measurement",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=lambda r: r.measurement.timestamp,
-    ),
+    LAST_MEASUREMENT,
+)
+
+BABY_SENSORS: tuple[PersonSensorDescription, ...] = (
+    _kg("weight", lambda r: r.measurement.weight_kg, precision=2),
+    LAST_MEASUREMENT,
 )
 
 
@@ -126,6 +135,11 @@ async def async_setup_entry(
         if (description.needs != "impedance_ohm" or coordinator.impedance_entity)
         and (description.needs != "heart_rate" or coordinator.heart_rate_entity)
     )
+    async_add_entities(
+        PersonSensor(entry.entry_id, coordinator, baby, description)
+        for baby in coordinator.babies
+        for description in BABY_SENSORS
+    )
 
 
 class PersonSensor(SensorEntity):
@@ -140,7 +154,7 @@ class PersonSensor(SensorEntity):
         self,
         entry_id: str,
         coordinator: ScaleCoordinator,
-        person: Person,
+        person: Person | Baby,
         description: PersonSensorDescription,
     ) -> None:
         self.entity_description = description

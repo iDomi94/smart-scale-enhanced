@@ -5,11 +5,13 @@ from datetime import date, datetime, timedelta, timezone
 from smart_scale_enhanced.body_composition import compute
 from smart_scale_enhanced.measurement import (
     Assignment,
+    Baby,
     Measurement,
     Person,
     Sex,
     assign_person,
     format_birthdate,
+    match_delta,
     parse_birthdate,
     reference_weight,
     same_values,
@@ -128,3 +130,39 @@ def test_same_values():
     assert same_values(v(impedance=None, heart_rate=None), v(impedance=None, heart_rate=None))
     assert not same_values(v(impedance=None), v())
     assert not same_values(v(), v(heart_rate=None))
+
+
+DAD, MOM = person("dad", 78.0), person("mom", 62.0)
+
+
+def baby(bid="mia", weight=6.3, low=2.0, high=15.0, tolerance=1.0, carriers=()):
+    return Baby(bid, bid.title(), weight, low, high, tolerance, list(carriers))
+
+
+def delta(alone, together, *babies):
+    people = [DAD, MOM]
+    references = {p.id: p.start_weight_kg for p in (*people, *babies)}
+    return match_delta(alone, together, people, list(babies), references, 3.0)
+
+
+def test_delta_matches_baby_and_carrier():
+    match = delta(78.0, 84.35, baby())
+    assert (match.weight_kg, match.carrier.id, match.baby.id) == (6.35, "dad", "mia")
+
+
+def test_delta_limits():
+    assert delta(78.0, 85.3, baby()) is not None  # exactly the tolerance
+    assert delta(78.0, 85.35, baby()) is None
+    assert delta(78.0, 84.35, baby(high=6.3)) is None
+    assert delta(78.0, 84.35, baby(low=6.4)) is None
+    assert delta(70.0, 76.35, baby()) is None  # nobody weighs 70 kg alone
+    assert delta(78.0, 84.35, baby(carriers=["mom"])) is None
+    assert delta(62.0, 68.35, baby(carriers=["mom"])).carrier.id == "mom"
+
+
+def test_delta_twins():
+    twins = baby("mia", 6.0), baby("tom", 6.8)
+    assert delta(78.0, 84.1, *twins).baby.id == "mia"
+    assert delta(78.0, 84.7, *twins).baby.id == "tom"
+    match = delta(78.0, 84.4, *twins)
+    assert match.baby is None and sorted(match.candidates) == ["Mia", "Tom"]
