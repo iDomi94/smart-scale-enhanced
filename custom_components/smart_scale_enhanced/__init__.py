@@ -6,14 +6,24 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_BABIES, CONF_PERSONS, DOMAIN
 from .coordinator import ScaleCoordinator
+from .entity import person_device_identifier
+from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type ScaleConfigEntry = ConfigEntry[ScaleCoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ScaleConfigEntry) -> bool:
@@ -37,10 +47,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ScaleConfigEntry) -> bo
 async def _async_options_updated(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:
     """Persons or settings changed: rebuild the entities."""
     await hass.config_entries.async_reload(entry.entry_id)
-
-
-def person_device_identifier(entry_id: str, key: str) -> tuple[str, str]:
-    return (DOMAIN, f"{entry_id}_{key}")
 
 
 def _remove_stale_person_devices(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:

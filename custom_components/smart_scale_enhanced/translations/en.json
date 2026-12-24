@@ -150,6 +150,12 @@
       "weight": {
         "name": "Weight"
       },
+      "height": {
+        "name": "Height"
+      },
+      "head_circumference": {
+        "name": "Head circumference"
+      },
       "impedance": {
         "name": "Impedance"
       },
@@ -191,6 +197,51 @@
       "unassigned": {
         "name": "Unassigned measurements"
       }
+    }
+  },
+  "services": {
+    "add_measurement": {
+      "name": "Add measurement",
+      "description": "Stores values entered by hand for a person or a baby, also with a time in the past. At least one of weight, height and head circumference is needed.",
+      "fields": {
+        "device_id": {
+          "name": "Person or baby",
+          "description": "The person's or baby's device in Smart Scale Enhanced."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it was measured. Now, if left empty; not in the future."
+        },
+        "weight_kg": {
+          "name": "Weight",
+          "description": "Weight in kg."
+        },
+        "height_cm": {
+          "name": "Height",
+          "description": "Height in cm."
+        },
+        "head_circumference_cm": {
+          "name": "Head circumference",
+          "description": "Head circumference in cm."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_device": {
+      "message": "This device does not belong to Smart Scale Enhanced."
+    },
+    "not_a_person": {
+      "message": "Pick the device of a person or a baby, not the scale."
+    },
+    "not_loaded": {
+      "message": "Smart Scale Enhanced is not loaded for this device."
+    },
+    "no_value": {
+      "message": "Enter at least one of weight, height and head circumference."
+    },
+    "future_timestamp": {
+      "message": "The time of the measurement is in the future."
     }
   }
 }

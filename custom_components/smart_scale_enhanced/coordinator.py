@@ -44,6 +44,8 @@ from .const import (
     signal_update,
 )
 from .measurement import (
+    SOURCE_MANUAL,
+    SOURCE_SCALE,
     Assignment,
     Baby,
     DeltaMatch,
@@ -65,7 +67,7 @@ class PersonResult:
     """A measurement of a person with the values computed from it."""
 
     measurement: Measurement
-    # None for babies: the formulas are for adults.
+    # None for babies (the formulas are for adults) and without a weight.
     composition: BodyComposition | None
 
 
@@ -108,6 +110,8 @@ class ScaleCoordinator:
         )
         # person id, baby id or UNASSIGNED -> measurements, oldest first
         self.history: dict[str, list[Measurement]] = {}
+        # person id -> measured heights, oldest first; rebuilt after changes
+        self._heights: dict[str, list[tuple[datetime, float]]] = {}
         # The last weighing as measured, stored or not: the scale repeats it.
         self._last_weighing: Measurement | None = None
         self._recent: list[RecentWeighing] = []
@@ -215,7 +219,7 @@ class ScaleCoordinator:
             heart_rate=int(heart_rate) if heart_rate is not None else None,
         )
         # Not just the last stored one: weighings with a baby are not stored.
-        latest = self._last_weighing or self.latest_measurement()
+        latest = self._last_weighing or self.latest_weighing()
         if latest is not None and same_values(measurement, latest):
             _LOGGER.debug("Weighing equals the last one, ignored: %s", measurement)
             return
@@ -337,12 +341,10 @@ class ScaleCoordinator:
         }
         if result.result is Assignment.MATCHED and result.person is not None:
             key = result.person.id
+            event.update(person_id=result.person.id, person=result.person.name)
             composition = self.composition(result.person, measurement)
-            event.update(
-                person_id=result.person.id,
-                person=result.person.name,
-                **asdict(composition),
-            )
+            if composition is not None:
+                event.update(asdict(composition))
         else:
             key = UNASSIGNED
         self._store_measurement(key, measurement, event)
@@ -368,9 +370,44 @@ class ScaleCoordinator:
         self.hass.bus.async_fire(EVENT_MEASUREMENT, event)
         async_dispatcher_send(self.hass, signal_update(self.entry_id))
 
-    def latest_measurement(self) -> Measurement | None:
-        """The newest stored measurement of anyone, unassigned included."""
-        stored = [m for items in self.history.values() for m in items]
+    def add_manual_measurement(
+        self,
+        person: Person | Baby,
+        timestamp: datetime,
+        weight_kg: float | None = None,
+        height_cm: float | None = None,
+        head_circumference_cm: float | None = None,
+    ) -> None:
+        """Store values entered by hand for the person, whatever the weight."""
+        measurement = Measurement(
+            id=uuid.uuid4().hex,
+            timestamp=timestamp,
+            weight_kg=weight_kg,
+            height_cm=height_cm,
+            head_circumference_cm=head_circumference_cm,
+            source=SOURCE_MANUAL,
+        )
+        event: dict[str, Any] = {
+            "assignment": Assignment.MANUAL.value,
+            "person_id": person.id,
+            "person": person.name,
+            "candidates": [],
+            "height_cm": height_cm,
+            "head_circumference_cm": head_circumference_cm,
+        }
+        composition = self.composition(person, measurement)
+        if composition is not None:
+            event.update(asdict(composition))
+        self._store_measurement(person.id, measurement, event)
+
+    def latest_weighing(self) -> Measurement | None:
+        """The scale's newest stored measurement of anyone, unassigned included."""
+        stored = [
+            m
+            for items in self.history.values()
+            for m in items
+            if m.source == SOURCE_SCALE
+        ]
         return max(stored, key=lambda m: m.timestamp, default=None)
 
     def delete_measurements(self, key: str, ids: set[str]) -> None:
@@ -382,10 +419,30 @@ class ScaleCoordinator:
         """Newest first."""
         return sorted(self.history.get(key, []), key=lambda m: m.timestamp, reverse=True)
 
-    def composition(self, person: Person, measurement: Measurement) -> BodyComposition:
+    def _height(self, person: Person, measurement: Measurement) -> float:
+        """The height measured last by then, else the one from the settings."""
+        if measurement.height_cm is not None:
+            return measurement.height_cm
+        if person.id not in self._heights:
+            self._heights[person.id] = [
+                (m.timestamp, m.height_cm)
+                for m in self.history.get(person.id, [])
+                if m.height_cm is not None
+            ]
+        for timestamp, height in reversed(self._heights[person.id]):
+            if timestamp <= measurement.timestamp:
+                return height
+        return person.height_cm
+
+    def composition(
+        self, person: Person | Baby, measurement: Measurement
+    ) -> BodyComposition | None:
+        """None for babies (the formulas are for adults) and without a weight."""
+        if not isinstance(person, Person) or measurement.weight_kg is None:
+            return None
         return compute(
             measurement.weight_kg,
-            person.height_cm,
+            self._height(person, measurement),
             person.age(dt_util.as_local(measurement.timestamp).date()),
             person.sex,
             measurement.impedance_ohm,
@@ -394,15 +451,13 @@ class ScaleCoordinator:
     def latest(
         self, person: Person | Baby, needs: str | None = None
     ) -> PersonResult | None:
-        """The person's newest measurement; with needs ("impedance_ohm",
-        "heart_rate") the newest one that has that value."""
+        """The person's newest measurement; with needs (a field of
+        Measurement) the newest one that has that value."""
         for measurement in self.measurements(person.id):
-            if needs is None or getattr(measurement, needs):
+            # 0 is no value either: a scale may send it for "not measured".
+            if needs is None or (getattr(measurement, needs) or 0) > 0:
                 return PersonResult(
-                    measurement,
-                    self.composition(person, measurement)
-                    if isinstance(person, Person)
-                    else None,
+                    measurement, self.composition(person, measurement)
                 )
         return None
 
@@ -417,6 +472,8 @@ class ScaleCoordinator:
         }
 
     def _save(self) -> None:
+        """Call after every change of the history."""
+        self._heights.clear()
         self._store.async_delay_save(self._data, 1)
 
     async def async_flush(self) -> None:

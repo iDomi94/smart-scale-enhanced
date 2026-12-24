@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfMass
+from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfLength, UnitOfMass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -27,9 +27,9 @@ from .measurement import Baby, Person
 @dataclass(frozen=True, kw_only=True)
 class PersonSensorDescription(SensorEntityDescription):
     value_fn: Callable[[PersonResult], float | int | datetime | None]
-    # Measurement field the value needs ("impedance_ohm", "heart_rate"):
-    # shown only with that sensor configured, taken from the newest
-    # measurement that has it.
+    # Measurement field the value needs: taken from the newest measurement
+    # that has it. "impedance_ohm" and "heart_rate" only exist with that
+    # sensor configured.
     needs: str | None = None
 
 
@@ -48,6 +48,19 @@ def _kg(
     )
 
 
+def _cm(key: str, needs: str) -> PersonSensorDescription:
+    return PersonSensorDescription(
+        key=key,
+        translation_key=key,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda r: getattr(r.measurement, needs),
+        needs=needs,
+    )
+
+
 def _pct(key: str, value_fn) -> PersonSensorDescription:
     return PersonSensorDescription(
         key=key,
@@ -60,6 +73,11 @@ def _pct(key: str, value_fn) -> PersonSensorDescription:
     )
 
 
+SIZE_SENSORS = (
+    _cm("height", "height_cm"),
+    _cm("head_circumference", "head_circumference_cm"),
+)
+
 LAST_MEASUREMENT = PersonSensorDescription(
     key="last_measurement",
     translation_key="last_measurement",
@@ -68,7 +86,8 @@ LAST_MEASUREMENT = PersonSensorDescription(
 )
 
 SENSORS: tuple[PersonSensorDescription, ...] = (
-    _kg("weight", lambda r: r.measurement.weight_kg),
+    _kg("weight", lambda r: r.measurement.weight_kg, "weight_kg"),
+    *SIZE_SENSORS,
     PersonSensorDescription(
         key="impedance",
         translation_key="impedance",
@@ -92,6 +111,7 @@ SENSORS: tuple[PersonSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda r: r.composition.bmi,
+        needs="weight_kg",
     ),
     PersonSensorDescription(
         key="bmr",
@@ -100,6 +120,7 @@ SENSORS: tuple[PersonSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         value_fn=lambda r: r.composition.bmr,
+        needs="weight_kg",
     ),
     PersonSensorDescription(
         key="visceral_fat",
@@ -107,6 +128,7 @@ SENSORS: tuple[PersonSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value_fn=lambda r: r.composition.visceral_fat,
+        needs="weight_kg",
     ),
     _pct("body_fat", lambda r: r.composition.body_fat_pct),
     _pct("water", lambda r: r.composition.water_pct),
@@ -117,7 +139,8 @@ SENSORS: tuple[PersonSensorDescription, ...] = (
 )
 
 BABY_SENSORS: tuple[PersonSensorDescription, ...] = (
-    _kg("weight", lambda r: r.measurement.weight_kg, precision=2),
+    _kg("weight", lambda r: r.measurement.weight_kg, "weight_kg", precision=2),
+    *SIZE_SENSORS,
     LAST_MEASUREMENT,
 )
 

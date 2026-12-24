@@ -166,3 +166,23 @@ def test_delta_twins():
     assert delta(78.0, 84.7, *twins).baby.id == "tom"
     match = delta(78.0, 84.4, *twins)
     assert match.baby is None and sorted(match.candidates) == ["Mia", "Tom"]
+
+
+def test_measurement_stored_before_manual_ones_existed():
+    old = Measurement.from_dict(
+        {"id": "a", "timestamp": T0.isoformat(), "weight_kg": 78, "impedance_ohm": None,
+         "heart_rate": None}
+    )
+    assert old == Measurement("a", T0, 78.0)
+    assert (old.source, old.height_cm, old.head_circumference_cm) == ("scale", None, None)
+
+
+def test_manual_measurement_round_trip_and_reference():
+    manual = Measurement("b", T0 + timedelta(days=1), None, height_cm=53.5, source="manual")
+    assert Measurement.from_dict(manual.as_dict()) == manual
+    assert not same_values(manual, manual)
+    # Without a weight it does not change the reference; with one it does.
+    assert reference_weight(DAD, [m(77.0), manual]) == 77.0
+    assert reference_weight(DAD, [manual]) == 78.0
+    manual.weight_kg = 76.0
+    assert reference_weight(DAD, [m(77.0), manual]) == 76.0

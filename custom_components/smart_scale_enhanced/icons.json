@@ -9,6 +9,12 @@
       "weight": {
         "default": "mdi:scale-bathroom"
       },
+      "height": {
+        "default": "mdi:human-male-height"
+      },
+      "head_circumference": {
+        "default": "mdi:tape-measure"
+      },
       "impedance": {
         "default": "mdi:omega"
       },
@@ -50,6 +56,11 @@
       "unassigned": {
         "default": "mdi:help-circle-outline"
       }
+    }
+  },
+  "services": {
+    "add_measurement": {
+      "service": "mdi:clipboard-plus-outline"
     }
   }
 }

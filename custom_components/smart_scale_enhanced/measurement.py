@@ -13,15 +13,27 @@ AMBIGUOUS_MARGIN_KG = 0.5
 BABY_AMBIGUOUS_MARGIN_KG = 0.2
 
 
+SOURCE_SCALE = "scale"
+SOURCE_MANUAL = "manual"
+
+
+def _optional_float(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
 @dataclass
 class Measurement:
-    """One complete weighing."""
+    """One complete weighing, or values entered by hand."""
 
     id: str
     timestamp: datetime
-    weight_kg: float
+    # Always set for the scale's weighings, optional for manual ones.
+    weight_kg: float | None
     impedance_ohm: float | None = None
     heart_rate: int | None = None
+    height_cm: float | None = None
+    head_circumference_cm: float | None = None
+    source: str = SOURCE_SCALE
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -30,6 +42,9 @@ class Measurement:
             "weight_kg": self.weight_kg,
             "impedance_ohm": self.impedance_ohm,
             "heart_rate": self.heart_rate,
+            "height_cm": self.height_cm,
+            "head_circumference_cm": self.head_circumference_cm,
+            "source": self.source,
         }
 
     @classmethod
@@ -37,14 +52,19 @@ class Measurement:
         return cls(
             id=data["id"],
             timestamp=datetime.fromisoformat(data["timestamp"]),
-            weight_kg=float(data["weight_kg"]),
+            weight_kg=_optional_float(data["weight_kg"]),
             impedance_ohm=data.get("impedance_ohm"),
             heart_rate=data.get("heart_rate"),
+            height_cm=_optional_float(data.get("height_cm")),
+            head_circumference_cm=_optional_float(data.get("head_circumference_cm")),
+            source=data.get("source", SOURCE_SCALE),
         )
 
 
 def same_values(a: Measurement, b: Measurement) -> bool:
     """Weight, impedance and heart rate equal (None equals None only)."""
+    if a.weight_kg is None or b.weight_kg is None:
+        return False
     if abs(a.weight_kg - b.weight_kg) >= 0.005:
         return False
     if (a.impedance_ohm is None) != (b.impedance_ohm is None):
@@ -129,16 +149,18 @@ class Baby:
 
 
 def reference_weight(person: Person | Baby, history: list[Measurement]) -> float:
-    """The weight a new measurement is compared with: the newest measurement
-    since the start weight was set, else the start weight."""
+    """The weight a new measurement is compared with: the newest weight,
+    from the scale or entered by hand, since the start weight was set, else the
+    start weight."""
     usable = [
-        m
+        (m.timestamp, m.weight_kg)
         for m in history
-        if person.start_set_at is None or m.timestamp >= person.start_set_at
+        if m.weight_kg is not None
+        and (person.start_set_at is None or m.timestamp >= person.start_set_at)
     ]
     if not usable:
         return person.start_weight_kg
-    return max(usable, key=lambda m: m.timestamp).weight_kg
+    return max(usable, key=lambda item: item[0])[1]
 
 
 def parse_birthdate(text: str, today: date) -> date | None:
@@ -168,6 +190,7 @@ class Assignment(StrEnum):
     NO_MATCH = "no_match"
     AMBIGUOUS = "ambiguous"
     DELTA = "delta"  # a baby, from two weighings
+    MANUAL = "manual"  # entered by hand
 
 
 @dataclass

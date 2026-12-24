@@ -22,11 +22,27 @@ from .body_composition import BodyComposition
 from .const import UNASSIGNED, signal_update
 from .coordinator import ScaleCoordinator
 from .entity import person_device, scale_device
-from .measurement import Baby, Measurement, Person
+from .measurement import SOURCE_MANUAL, Baby, Measurement, Person
 
 LABELS = {
-    "de": {"fat": "Fett", "muscle": "Muskeln", "water": "Wasser", "bmi": "BMI"},
-    "en": {"fat": "Fat", "muscle": "Muscle", "water": "Water", "bmi": "BMI"},
+    "de": {
+        "fat": "Fett",
+        "muscle": "Muskeln",
+        "water": "Wasser",
+        "bmi": "BMI",
+        "height": "Größe",
+        "head": "Kopf",
+        "manual": "manuell",
+    },
+    "en": {
+        "fat": "Fat",
+        "muscle": "Muscle",
+        "water": "Water",
+        "bmi": "BMI",
+        "height": "Height",
+        "head": "Head",
+        "manual": "manual",
+    },
 }
 
 
@@ -36,7 +52,15 @@ def _num(value: float, digits: int, language: str) -> str:
 
 
 def _summary(measurement: Measurement, language: str) -> str:
-    return f"{_num(measurement.weight_kg, 2, language)} kg"
+    if measurement.weight_kg is not None:
+        return f"{_num(measurement.weight_kg, 2, language)} kg"
+    parts = []
+    if measurement.height_cm is not None:
+        parts.append(f"{_num(measurement.height_cm, 1, language)} cm")
+    if measurement.head_circumference_cm is not None:
+        head = _num(measurement.head_circumference_cm, 1, language)
+        parts.append(f"{LABELS.get(language, LABELS['en'])['head']} {head} cm")
+    return " · ".join(parts)
 
 
 def _description(
@@ -44,6 +68,11 @@ def _description(
 ) -> str:
     labels = LABELS.get(language, LABELS["en"])
     parts = []
+    if measurement.height_cm is not None:
+        parts.append(f"{labels['height']} {_num(measurement.height_cm, 1, language)} cm")
+    if measurement.head_circumference_cm is not None:
+        head = _num(measurement.head_circumference_cm, 1, language)
+        parts.append(f"{labels['head']} {head} cm")
     if measurement.impedance_ohm:
         parts.append(f"{_num(measurement.impedance_ohm, 1, language)} Ω")
     if measurement.heart_rate:
@@ -58,6 +87,8 @@ def _description(
             )
         if composition.water_pct is not None:
             parts.append(f"{labels['water']} {_num(composition.water_pct, 1, language)} %")
+    if measurement.source == SOURCE_MANUAL:
+        parts.append(labels["manual"])
     return " · ".join(parts)
 
 
@@ -108,7 +139,7 @@ class MeasurementList(TodoListEntity):
         for measurement in self._coordinator.measurements(self._key):
             composition = (
                 self._coordinator.composition(self._person, measurement)
-                if isinstance(self._person, Person)
+                if self._person
                 else None
             )
             items.append(

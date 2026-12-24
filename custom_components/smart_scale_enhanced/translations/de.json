@@ -150,6 +150,12 @@
       "weight": {
         "name": "Gewicht"
       },
+      "height": {
+        "name": "Größe"
+      },
+      "head_circumference": {
+        "name": "Kopfumfang"
+      },
       "impedance": {
         "name": "Impedanz"
       },
@@ -191,6 +197,51 @@
       "unassigned": {
         "name": "Nicht zugeordnete Messungen"
       }
+    }
+  },
+  "services": {
+    "add_measurement": {
+      "name": "Messung hinzufügen",
+      "description": "Speichert von Hand eingegebene Werte für eine Person oder ein Baby, auch mit einem Zeitpunkt in der Vergangenheit. Mindestens Gewicht, Größe oder Kopfumfang muss angegeben sein.",
+      "fields": {
+        "device_id": {
+          "name": "Person oder Baby",
+          "description": "Gerät der Person bzw. des Babys in Smart Scale Enhanced."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Wann gemessen wurde. Leer: jetzt; nicht in der Zukunft."
+        },
+        "weight_kg": {
+          "name": "Gewicht",
+          "description": "Gewicht in kg."
+        },
+        "height_cm": {
+          "name": "Größe",
+          "description": "Größe in cm."
+        },
+        "head_circumference_cm": {
+          "name": "Kopfumfang",
+          "description": "Kopfumfang in cm."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_device": {
+      "message": "Dieses Gerät gehört nicht zu Smart Scale Enhanced."
+    },
+    "not_a_person": {
+      "message": "Wähle das Gerät einer Person oder eines Babys, nicht die Waage."
+    },
+    "not_loaded": {
+      "message": "Smart Scale Enhanced ist für dieses Gerät nicht geladen."
+    },
+    "no_value": {
+      "message": "Gib mindestens Gewicht, Größe oder Kopfumfang an."
+    },
+    "future_timestamp": {
+      "message": "Der Zeitpunkt der Messung liegt in der Zukunft."
     }
   }
 }

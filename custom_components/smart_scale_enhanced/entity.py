@@ -8,6 +8,10 @@ from .const import DOMAIN
 from .measurement import Baby, Person
 
 
+def person_device_identifier(entry_id: str, key: str) -> tuple[str, str]:
+    return (DOMAIN, f"{entry_id}_{key}")
+
+
 def scale_device(entry_id: str, title: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, entry_id)},
@@ -19,7 +23,7 @@ def scale_device(entry_id: str, title: str) -> DeviceInfo:
 
 def person_device(entry_id: str, person: Person | Baby) -> DeviceInfo:
     return DeviceInfo(
-        identifiers={(DOMAIN, f"{entry_id}_{person.id}")},
+        identifiers={person_device_identifier(entry_id, person.id)},
         name=person.name,
         manufacturer="Smart Scale Enhanced",
         model="Baby" if isinstance(person, Baby) else "Person",

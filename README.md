@@ -64,17 +64,44 @@ die Differenz als Messung.
   Wägungen ohne passendes Paar werden dann verworfen. Erkannt werden Babys auch ohne Button.
 - **Zwillinge:** eine Wägung allein reicht für beide. Passen beide fast gleich gut
   (< 0,2 kg Unterschied), landet die Differenz unter *nicht zugeordnet*.
-- Ein Baby hat nur Gewicht, letzte Messung und Messungsliste; die Formeln gelten für Erwachsene.
+- Ein Baby hat Gewicht, Größe, Kopfumfang, letzte Messung und Messungsliste, aber keine
+  Körperwerte: Die Formeln gelten für Erwachsene.
 - Die Messfehler beider Wägungen addieren sich: gut für den Verlauf, nicht für Stillproben oder
   medizinische Entscheidungen.
 
+## Manuelle Messungen
+
+Die Aktion `smart_scale_enhanced.add_measurement` trägt Gewicht, Größe und/oder Kopfumfang von
+Hand für eine Person oder ein Baby ein, zum Beispiel Werte vom Arzt:
+
+```yaml
+action: smart_scale_enhanced.add_measurement
+data:
+  device_id: <Gerät von Malte>
+  timestamp: "2026-12-24 09:30:00"   # optional, sonst jetzt; ohne Zeitzone lokale Zeit
+  weight_kg: 3.82
+  height_cm: 53.5
+  head_circumference_cm: 36.0
+```
+
+- Mindestens einer der drei Werte ist nötig. Die Messung gehört direkt zur gewählten Person,
+  ohne Zuordnung über das Gewicht, Toleranz oder Impedanz.
+- **Zurückdatieren** geht, ein Zeitpunkt in der Zukunft nicht. Die Sensoren zeigen immer den
+  neuesten Wert; eine ältere Messung steht nur in der Liste.
+- Ein manuelles Gewicht ist danach der Vergleichswert für die nächste Wägung, wenn es das
+  neueste ist und nicht vor dem zuletzt gesetzten Startgewicht liegt.
+- BMI und Körperwerte rechnen mit der zuletzt gemessenen Größe zum Zeitpunkt der Messung, sonst
+  mit der Größe aus den Einstellungen.
+
 ## Entitäten
 
-**Pro Person** (eigenes Gerät): Gewicht, Impedanz, Puls, BMI, Grundumsatz, Viszeralfett,
+**Pro Person** (eigenes Gerät): Gewicht, Größe, Kopfumfang, Impedanz, Puls, BMI, Grundumsatz, Viszeralfett,
 Körperfett, Körperwasser, fettfreie Masse, Muskelmasse, Knochenmasse, letzte Messung – immer
-aus der neuesten Messung (Impedanz-Werte und Puls aus der neuesten Messung, die sie hatte).
+aus der neuesten Messung, die den Wert hat.
 
-**Messungsliste pro Person** (`todo.<person>_messungen`): neueste zuerst, mit Gewicht, Datum und
+**Pro Baby** (eigenes Gerät): Gewicht, Größe, Kopfumfang, letzte Messung.
+
+**Messungsliste pro Person und Baby** (`todo.<person>_messungen`): neueste zuerst, mit Gewicht, Datum und
 Körperwerten. **Eintrag löschen = Messung löschen**; die Sensoren springen auf die dann neueste
 Messung. Bereits aufgezeichnete Werte im Verlauf/den Statistiken von HA bleiben davon unberührt.
 
@@ -89,17 +116,18 @@ Wird eine Person entfernt, werden ihre Messungen gelöscht.
 ```yaml
 weight_entity: sensor.smart_scale_c20_weight
 measurement_id: 3f2a…
-assignment: matched        # matched | no_match | ambiguous | no_persons | delta (Baby)
+assignment: matched        # matched | no_match | ambiguous | no_persons | delta (Baby) | manual
 person: Ben                # None, wenn nicht zugeordnet
 person_id: …
 candidates: []             # bei ambiguous: die infrage kommenden Namen
-weight: 77.95
+weight: 77.95              # bei manual evtl. null
 impedance: 666.7
 heart_rate: null
 timestamp: "2026-12-18T07:00:00+00:00"
-# nur bei matched: bmi, bmr, visceral_fat, lean_body_mass_kg, body_fat_pct,
+# bei matched, und bei manual für Personen mit Gewicht: bmi, bmr, visceral_fat, lean_body_mass_kg, body_fat_pct,
 # water_pct, bone_mass_kg, muscle_mass_kg
 # nur bei Baby-Wägungen: carrier, carrier_id, weight_alone, weight_together
+# nur bei manual: height_cm, head_circumference_cm
 ```
 
 ## Formeln
