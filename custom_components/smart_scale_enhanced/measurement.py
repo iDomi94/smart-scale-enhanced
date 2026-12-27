@@ -61,11 +61,15 @@ class Measurement:
         )
 
 
+def same_weight(a_kg: float, b_kg: float) -> bool:
+    return abs(a_kg - b_kg) < 0.005
+
+
 def same_values(a: Measurement, b: Measurement) -> bool:
     """Weight, impedance and heart rate equal (None equals None only)."""
     if a.weight_kg is None or b.weight_kg is None:
         return False
-    if abs(a.weight_kg - b.weight_kg) >= 0.005:
+    if not same_weight(a.weight_kg, b.weight_kg):
         return False
     if (a.impedance_ohm is None) != (b.impedance_ohm is None):
         return False

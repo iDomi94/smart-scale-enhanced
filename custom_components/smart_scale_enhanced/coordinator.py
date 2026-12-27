@@ -37,8 +37,10 @@ from .const import (
     DEFAULT_TOLERANCE_KG,
     DOMAIN,
     EVENT_MEASUREMENT,
+    EVENT_MEASUREMENT_UPDATED,
     LEAD_SECONDS,
     MAX_HISTORY,
+    MERGE_SECONDS,
     QUIET_SECONDS,
     UNASSIGNED,
     signal_update,
@@ -55,6 +57,7 @@ from .measurement import (
     match_delta,
     reference_weight,
     same_values,
+    same_weight,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -114,6 +117,9 @@ class ScaleCoordinator:
         self._heights: dict[str, list[tuple[datetime, float]]] = {}
         # The last weighing as measured, stored or not: the scale repeats it.
         self._last_weighing: Measurement | None = None
+        # Id of the last weighing if dropped for want of an impedance, which
+        # may still come.
+        self._missing_impedance: str | None = None
         self._recent: list[RecentWeighing] = []
         # Baby button: weighings started until then are not stored for persons.
         self._baby_until: datetime | None = None
@@ -201,6 +207,76 @@ class ScaleCoordinator:
             return None
         return _number(state)
 
+    def _body_values(self, since: datetime) -> tuple[float | None, int | None, bool]:
+        """Impedance and heart rate of the weighing, without old values.
+
+        A sensor can report the value of the previous weighing again, maybe
+        of another person: when it is polled, or when the scale could not
+        measure the impedance (socks). Two weighings practically never have
+        the same impedance, so an unchanged one is old. Equal heart rates do
+        happen; an unchanged one is old only if the impedance did not change
+        either. The last item: there were values, but only old ones.
+        """
+        impedance = self._fresh(self.impedance_entity, since)
+        heart_rate = self._fresh(self.heart_rate_entity, since)
+        reported = impedance is not None or heart_rate is not None
+        if self.impedance_entity is not None:
+            if not self._changed(self.impedance_entity, since):
+                impedance = None
+            if impedance is None and not self._changed(self.heart_rate_entity, since):
+                heart_rate = None
+        return (
+            impedance,
+            int(heart_rate) if heart_rate is not None else None,
+            reported and impedance is None and heart_rate is None,
+        )
+
+    def _changed(self, entity_id: str | None, since: datetime) -> bool:
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return state is not None and state.last_changed >= since
+
+    def _complete_weighing(
+        self, weighing: Measurement, impedance: float | None, heart_rate: int | None
+    ) -> None:
+        """Add values that came after the weight to the weighing."""
+        if impedance is None:
+            impedance = weighing.impedance_ohm
+        if heart_rate is None:
+            heart_rate = weighing.heart_rate
+        if (impedance, heart_rate) == (weighing.impedance_ohm, weighing.heart_rate):
+            _LOGGER.debug("Nothing new for the last weighing: %s", weighing)
+            return
+        # The stored one is another object after a reload.
+        stored = [
+            (key, m)
+            for key, items in self.history.items()
+            for m in items
+            if m.id == weighing.id
+        ]
+        for measurement in (weighing, *(m for _, m in stored)):
+            measurement.impedance_ohm = impedance
+            measurement.heart_rate = heart_rate
+        self._save()
+        if self._missing_impedance == weighing.id and impedance is not None:
+            self.add_measurement(weighing)
+            return
+        # Not stored: used for a baby, waiting for one, or deleted.
+        for key, measurement in stored:
+            self._announce_update(key, measurement)
+
+    def _announce_update(self, key: str, measurement: Measurement) -> None:
+        person = next((p for p in self.persons if p.id == key), None)
+        event: dict[str, Any] = {
+            **self._event_data(measurement),
+            "person_id": person.id if person else None,
+            "person": person.name if person else None,
+        }
+        composition = self.composition(person, measurement) if person else None
+        if composition is not None:
+            event.update(asdict(composition))
+        self.hass.bus.async_fire(EVENT_MEASUREMENT_UPDATED, event)
+        async_dispatcher_send(self.hass, signal_update(self.entry_id))
+
     @callback
     def _weighing_complete(self, _now: datetime) -> None:
         self._cancel_timer = None
@@ -208,19 +284,35 @@ class ScaleCoordinator:
         weight = _number(self.hass.states.get(self.weight_entity))
         if start is None or weight is None:
             return
-        since = start - timedelta(seconds=LEAD_SECONDS)
-        impedance = self._fresh(self.impedance_entity, since)
-        heart_rate = self._fresh(self.heart_rate_entity, since)
+        # Not just the last stored one: weighings with a baby are not stored.
+        latest = self._last_weighing or self.latest_weighing()
+        repeated = (
+            latest is not None
+            and latest.weight_kg is not None
+            and same_weight(weight, latest.weight_kg)
+        )
+        merge = (
+            repeated
+            and latest is not None
+            and start - latest.timestamp <= timedelta(seconds=MERGE_SECONDS)
+        )
+        since = (latest.timestamp if merge and latest else start) - timedelta(
+            seconds=LEAD_SECONDS
+        )
+        impedance, heart_rate, only_old = self._body_values(since)
+        if merge and latest is not None:
+            self._complete_weighing(latest, impedance, heart_rate)
+            return
         measurement = Measurement(
             id=uuid.uuid4().hex,
             timestamp=start,
             weight_kg=weight,
             impedance_ohm=impedance,
-            heart_rate=int(heart_rate) if heart_rate is not None else None,
+            heart_rate=heart_rate,
         )
-        # Not just the last stored one: weighings with a baby are not stored.
-        latest = self._last_weighing or self.latest_weighing()
-        if latest is not None and same_values(measurement, latest):
+        if latest is not None and (
+            same_values(measurement, latest) or (repeated and only_old)
+        ):
             _LOGGER.debug("Weighing equals the last one, ignored: %s", measurement)
             return
         self._last_weighing = measurement
@@ -321,6 +413,7 @@ class ScaleCoordinator:
             self.persons, references, measurement.weight_kg, self.tolerance
         )
         _LOGGER.debug("Measurement %s -> %s", measurement, result)
+        self._missing_impedance = None
         if (
             result.result is Assignment.MATCHED
             and result.person is not None
@@ -331,6 +424,7 @@ class ScaleCoordinator:
             _LOGGER.debug(
                 "Weighing of %s without impedance ignored", result.person.name
             )
+            self._missing_impedance = measurement.id
             return
 
         event: dict[str, Any] = {
@@ -349,19 +443,21 @@ class ScaleCoordinator:
             key = UNASSIGNED
         self._store_measurement(key, measurement, event)
 
-    def _store_measurement(
-        self, key: str, measurement: Measurement, event: dict[str, Any]
-    ) -> None:
-        """Keep the measurement and announce it."""
-        event = {
+    def _event_data(self, measurement: Measurement) -> dict[str, Any]:
+        return {
             "weight_entity": self.weight_entity,
             "measurement_id": measurement.id,
             "weight": measurement.weight_kg,
             "impedance": measurement.impedance_ohm,
             "heart_rate": measurement.heart_rate,
             "timestamp": measurement.timestamp.isoformat(),
-            **event,
         }
+
+    def _store_measurement(
+        self, key: str, measurement: Measurement, event: dict[str, Any]
+    ) -> None:
+        """Keep the measurement and announce it."""
+        event = {**self._event_data(measurement), **event}
         items = self.history.setdefault(key, [])
         items.append(measurement)
         items.sort(key=lambda m: m.timestamp)

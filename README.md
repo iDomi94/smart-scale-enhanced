@@ -32,13 +32,20 @@ Jede Aktualisierung des Gewichtssensors (auch mit gleichem Wert, `state_reported
 verlängert eine Wägung; 3 s nach der letzten ist sie fertig. Impedanz und Puls gehören dazu,
 wenn ihre Sensoren **während der Wägung oder bis 5 s davor** gemeldet haben – ein alter Wert
 einer früheren Wägung wird nicht übernommen. Dafür dürfen die Sensoren nur schreiben, wenn
-die Waage einen Wert sendet, nicht bei jedem Paket. So macht es der eufylife_ble-Fork ab 2026.12.4.
+die Waage einen Wert sendet, nicht bei jedem Paket. So macht es der eufylife_ble-Fork ab 2026.12.5.
 
-**Wiederholungen:** Die Waage sendet ihre letzte Wägung etwa alle 30 s erneut. Der Fork
-schreibt die Sensoren dabei jedes Mal mit denselben Werten neu, denn er kann eine Wiederholung
-nicht von einer neuen Wägung mit gleichen Werten unterscheiden. Eine Wägung, deren Gewicht, Impedanz und Puls gleich
-der letzten Wägung sind (auch wenn diese nicht gespeichert wurde), wird deshalb ignoriert. Zwei echte Wägungen mit exakt
-gleichen Werten zählen dadurch als eine.
+**Nachzügler:** Die Waage sendet die Impedanz etwa 4 s und den Puls etwa 15 s nach dem Gewicht.
+Kommt innerhalb von 60 s dasselbe Gewicht noch einmal, gehört es zur selben Wägung: Neue Werte
+ergänzen die vorhandene Messung (Ereignis `smart_scale_enhanced_measurement_updated` mit
+derselben `measurement_id`), es entsteht keine zweite.
+
+**Alte Werte:** Eine Impedanz, die sich seit der vorigen Wägung nicht geändert hat, gilt als alt
+und wird verworfen, ein unveränderter Puls dann ebenso. Sonst bekäme eine Wägung mit Socken die
+Körperwerte der Person davor.
+
+**Wiederholungen:** Dasselbe Gewicht ohne neue Werte wird auch später ignoriert, ebenso eine
+Wägung mit gleichem Gewicht, gleicher Impedanz und gleichem Puls wie die letzte (auch wenn diese
+nicht gespeichert wurde). Zwei echte Wägungen mit exakt gleichen Werten zählen dadurch als eine.
 
 **Zuordnung:** an die Person, deren letzte Messung (oder Startgewicht) am nächsten liegt,
 höchstens die Toleranz entfernt. Zwei Personen fast gleich nah (< 0,5 kg Unterschied) oder
@@ -51,7 +58,7 @@ Konfigurieren → *Baby hinzufügen* (sobald es eine Person gibt): Name, aktuell
 Gewichtsbereich (2–15 kg), Toleranz zum letzten Gewicht (±1 kg) und optional, wer das Baby trägt.
 
 Dann wiegt sich jemand **einmal allein und einmal mit Baby**, Reihenfolge egal, höchstens
-3 Minuten auseinander (in den Einstellungen änderbar). Passt die leichtere Wägung zu einer
+5 Minuten auseinander (in den Einstellungen änderbar). Passt die leichtere Wägung zu einer
 tragenden Person und die Differenz zu Gewichtsbereich und Toleranz des Babys, bekommt das Baby
 die Differenz als Messung.
 
