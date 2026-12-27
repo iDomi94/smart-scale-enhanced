@@ -11,7 +11,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_BABIES, CONF_PERSONS, DOMAIN
 from .coordinator import ScaleCoordinator
-from .entity import person_device_identifier
+from .entity import person_device_identifier, scale_device
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
@@ -31,6 +31,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ScaleConfigEntry) -> boo
     await coordinator.async_load()
     entry.runtime_data = coordinator
     _remove_stale_person_devices(hass, entry)
+    # The devices of the persons refer to it, so it has to exist first.
+    coordinator.scale_device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(
+            config_entry_id=entry.entry_id,
+            **scale_device(entry.entry_id, entry.title),
+        )
+        .id
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     coordinator.async_start()

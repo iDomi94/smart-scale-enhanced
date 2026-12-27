@@ -98,6 +98,7 @@ class ScaleCoordinator:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry_id = entry.entry_id
+        self.scale_device_id = ""  # set during setup, before the platforms
         data = {**entry.data, **entry.options}
         self.weight_entity: str = data[CONF_WEIGHT_ENTITY]
         self.impedance_entity: str | None = data.get(CONF_IMPEDANCE_ENTITY)

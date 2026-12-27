@@ -47,13 +47,17 @@ def _error(key: str) -> ServiceValidationError:
 def _find_person(
     hass: HomeAssistant, device_id: str
 ) -> tuple[ScaleCoordinator, Person | Baby]:
-    device = dr.async_get(hass).async_get(device_id)
+    registry = dr.async_get(hass)
+    device = registry.async_get(device_id)
     if device is None:
         raise _error("unknown_device")
     entries = [
         entry
         for entry in hass.config_entries.async_entries(DOMAIN)
-        if entry.entry_id in device.config_entries
+        if any(
+            d.id == device.id
+            for d in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        )
     ]
     if not entries:
         raise _error("unknown_device")

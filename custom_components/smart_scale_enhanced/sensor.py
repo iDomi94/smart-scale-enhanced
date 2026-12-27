@@ -185,7 +185,9 @@ class PersonSensor(SensorEntity):
         self._coordinator = coordinator
         self._person = person
         self._attr_unique_id = f"{entry_id}_{person.id}_{description.key}"
-        self._attr_device_info = person_device(entry_id, person)
+        self._attr_device_info = person_device(
+            entry_id, person, coordinator.scale_device_id
+        )
         self._update_value()
 
     def _update_value(self) -> None:

@@ -129,7 +129,9 @@ class MeasurementList(TodoListEntity):
             self._attr_device_info = scale_device(entry_id, title)
         else:
             self._attr_translation_key = "measurements"
-            self._attr_device_info = person_device(entry_id, person)
+            self._attr_device_info = person_device(
+                entry_id, person, coordinator.scale_device_id
+            )
         self._attr_unique_id = f"{entry_id}_{self._key}_measurements"
 
     @property
